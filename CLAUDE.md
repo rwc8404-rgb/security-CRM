@@ -19,6 +19,7 @@ Do not change these without asking the owner.
 - City "Other" has a free text field. ICP category names can be changed in Settings. The CCTV section has questions that help pick the platform.
 - Ask each thing once. Budget, timeline, competing bids and next step are asked in Customer only, not again for each system.
 - Each system has a "There is a ... system now" checkbox. The questions about the current system show only when it is ticked.
+- Intrusion has no "Compliance & Permitting" and no "Protection Requirements" section. New intrusion questions go in "Platform and notes", only if they do not repeat another one.
 - "Who needs to watch the cameras?" takes more than one answer.
 - The rep picks the camera type (PTZ, dome, bullet, varifocal, turret) when dropping a pin. The pin shows the number and the type. There is no question for Hanwha camera lines.
 - Lens is a dropdown: Varifocal or Fixed.

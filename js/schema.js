@@ -262,15 +262,6 @@ const SCHEMA={
     {k:'type',l:'Device type',t:'sel',chips:1,o:['Panel','Keypad','Motion','Contact','Glass break','Siren','Panic button','Other']},
     {k:'note',l:'Notes',t:'text',wide:1}
    ]}},
-   {t:'C · Protection Requirements',f:[
-    {k:'burg_extdoors',l:'Total exterior doors',t:'num'},{k:'burg_windows',l:'Total windows',t:'num'},
-    {k:'burg_dock',l:'Loading dock / overhead doors',t:'num'},{k:'burg_skylights',l:'Skylights / roof hatches',t:'num'},
-    {k:'burg_glassbreak',l:'Glass break detection needed?',t:'toggle'},
-    {k:'burg_motion',l:'Interior motion detection needed?',t:'toggle'},
-    {k:'burg_motiontype',l:'Motion type',t:'multi',o:['Standard PIR','Dual-tech (PIR+MW)','Pet-immune','Ceiling-mount']},
-    {k:'burg_highvalue',l:'High-value protection',t:'multi',o:['Safe / vault','Server / IT closet','Cash drawer / register','Pharmaceutical / controlled','Duress / panic buttons']},
-    {k:'burg_env',l:'Environmental sensors',t:'multi',o:['Water / flood','Freeze / temp','CO detector','Power loss alert']}
-   ]},
    {t:'D · System Design & Installation',f:[
     {k:'burg_keypadtype',l:'Keypad type',t:'sel',o:['Touchscreen','Standard','Remote app']},
     {k:'burg_wirepath',l:'Wire path accessibility',t:'multi',o:['Open ceiling','Crawl space','Finished walls','Conduit','Mixed']},
@@ -295,16 +286,13 @@ const SCHEMA={
     {k:'burg_cellbackup',l:'Cellular backup communicator required?',t:'toggle'},
     {k:'burg_primarypath',l:'Primary communication path',t:'sel',o:['Broadband / IP','Cellular (primary)','Cellular (backup only)']}
    ]},
-   {t:'G · Compliance & Permitting',f:[
-    {k:'burg_permit',l:'Alarm permit required?',t:'toggle'},{k:'burg_permitno',l:'Existing permit # on file',t:'text'},
-    {k:'burg_falseord',l:'False alarm ordinance in jurisdiction?',t:'toggle'},{k:'burg_fines',l:'False alarm fines',t:'text',showIf:'burg_falseord'},
-    {k:'burg_ul',l:'UL listing required by insurance?',t:'toggle'},
-    {k:'burg_carrier',l:'Insurance carrier',t:'text'}
-   ]},
    {t:'Floor Plan & Pins',plan:true},
    {t:'H · Proposal Notes & Next Steps',f:[
     {k:'burg_zones',l:'New zone count',t:'num'},{k:'burg_motions',l:'Motion detectors',t:'num'},
     {k:'burg_contacts',l:'Door/window contacts',t:'num'},{k:'burg_keypads',l:'Keypads',t:'num'},
+    {k:'burg_motiontype',l:'Motion type',t:'multi',o:['Standard PIR','Dual-tech (PIR+MW)','Pet-immune','Ceiling-mount']},
+    {k:'burg_highvalue',l:'High-value protection',t:'multi',o:['Safe / vault','Server / IT closet','Cash drawer / register','Pharmaceutical / controlled','Duress / panic buttons']},
+    {k:'burg_env',l:'Environmental sensors',t:'multi',o:['Water / flood','Freeze / temp','CO detector','Power loss alert']},
     ...propNotes('burglar',['Alarm.com','Other'])
    ]}
   ]}
@@ -355,6 +343,7 @@ const RETIRED={
  pv_sysage:{l:'System age (approx)'},pv_scope:{l:'Systems to scope'},cctv_lines:{l:'Hanwha camera lines'},cctv_q_ret:{l:'Days of footage'},cctv_compretention:{l:'Compliance retention (days)'},
  cctv_hipaa:{l:'HIPAA / compliance requirements for footage'},cctv_cablereuse:{l:'Existing cable usable'},access_power:{l:'Power available at each door'},access_wiring:{l:'Wiring accessibility'},
  fire_devloc:{l:'Device locations by zone'},fire_annun:{l:'Annunciator panel location'},fire_remannun:{l:'Remote annunciator locations'},fire_panelloc:{l:'Fire alarm: proposed panel location'},burg_panelloc:{l:'Intrusion: proposed panel location'},burg_keypadloc:{l:'Keypad locations'},burg_sirens:{l:'Siren and strobe locations'},burg_glassloc:{l:'Glass break locations'},burg_motionloc:{l:'Motion detector areas'},burg_panicloc:{l:'Panic button locations'},
+ burg_extdoors:{l:'Total exterior doors'},burg_windows:{l:'Total windows'},burg_dock:{l:'Loading dock / overhead doors'},burg_skylights:{l:'Skylights / roof hatches'},burg_glassbreak:{l:'Glass break detection needed?'},burg_motion:{l:'Interior motion detection needed?'},burg_permit:{l:'Alarm permit required?'},burg_permitno:{l:'Existing permit # on file'},burg_falseord:{l:'False alarm ordinance in jurisdiction?'},burg_fines:{l:'False alarm fines'},burg_ul:{l:'UL listing required by insurance?'},burg_carrier:{l:'Insurance carrier'},
  burg_muni:{l:'Municipality / jurisdiction'},burg_chekt:{l:'Chekt video verification'}
 };
 Object.keys(SCHEMA).forEach(p=>['budget','timeline','competing','next'].forEach(x=>{RETIRED[p+'_'+x]={to:'pv_'+x,from:SCHEMA[p].name};}));
