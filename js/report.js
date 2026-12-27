@@ -6,8 +6,11 @@ const cityOf=d=>G(d,'pv_city')==='Other'?G(d,'pv_city_other'):G(d,'pv_city');
 const SYSPREFIX={fire:['fire_'],cctv:['cctv_'],access:['access_'],burglar:['burg_','burglar_']};
 const sysTable=id=>{const s=SCHEMA[id].sections.find(x=>x.table);return s?s.table:null;};
 const rowUsed=r=>!!r&&Object.values(r).some(Boolean);
-const showIfOK=(f,d)=>{if(!f.showIf)return true;const [k,v]=f.showIf.split('=');return v==null?has(d,k):G(d,k)===v;};
-/* A copy of the walk without the answers of systems that were switched off. */
+const showIfOK=(f,d)=>{if(!f.showIf)return true;const [k,v]=f.showIf.split('=');return v==null?has(d,k):[].concat(G(d,k)).includes(v);};
+/* Questions about a system the customer has now. They count only while that system is ticked. */
+const CURRENT=Object.values(SCHEMA).flatMap(s=>s.sections.filter(x=>x.cur).flatMap(x=>x.f.filter(f=>f.showIf)));
+/* A copy of the walk for the report, without the answers of systems that were switched off
+   and without answers about a current system that is not ticked. */
 function scoped(d,sys){
  const c=clone(d),off=Object.keys(SCHEMA).filter(k=>!sys.includes(k));
  off.forEach(id=>{
@@ -15,6 +18,7 @@ function scoped(d,sys){
   delete c.pd[id];if(c.plans)delete c.plans[id];
   const t=sysTable(id);if(t)delete c.tables[t.key];
  });
+ CURRENT.forEach(f=>{if(!showIfOK(f,c))delete c.fields[f.k];});
  return c;
 }
 /* Cameras or doors: a row with answers, or a pin on a plan, each counts once. */
@@ -28,7 +32,7 @@ function sysCount(d,id){
 const firstWord=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,' ').trim().split(' ')[0];
 /* The answer of a platform-fit question: its text and its points. Older walks hold a range as text. */
 function pfqAnswers(d,q){
- const v=G(d,'cctv_'+q.k);if(!v.length)return [];
+ const v=G(d,'cctv_'+q.k);if(!v.length||!showIfOK(q,d))return [];
  return q.a.filter(a=>[].concat(v).includes(a[0])).concat(q.num&&parseFloat(v)>0&&!q.a.some(a=>a[0]===v)?[q.a.find(a=>parseFloat(v)<=a[2])]:[]);
 }
 function pfqReasons(d){
@@ -133,7 +137,7 @@ function sysStatus(d,id){
 
 /* =============== REPORT MODEL (one source for the PDF and the printed page) =============== */
 const showVal=(f,v)=>v===true?'Yes':Array.isArray(v)?v.join(', '):f.t==='date'?fmtDay(v):String(v);
-const answered=(fs,d,skip=[])=>(fs||[]).filter(f=>f.t!=='photos'&&!skip.includes(f.k)&&has(d,f.k)&&showIfOK(f,d)).map(f=>[f.l,showVal(f,d.fields[f.k])]);
+const answered=(fs,d,skip=[])=>(fs||[]).filter(f=>f.t!=='photos'&&f.t!=='cur'&&!skip.includes(f.k)&&has(d,f.k)&&showIfOK(f,d)).map(f=>[f.l,showVal(f,d.fields[f.k])]);
 /* The customer copy leaves out what the sales team learned about the deal. full = the internal copy. */
 const INTERNAL=['Proposal Notes & Next Steps','Service & Recurring Revenue'],DEALROWS=['ICP','Budget','Competing bids'];
 function reportModel(d0,sys,full){
@@ -142,7 +146,7 @@ function reportModel(d0,sys,full){
   ['Phone',v('pv_phone')],['Email',v('pv_email')],['ICP',v('pv_icp')],['Date of walk',fmtDay(G(d,'site_date'))||'—'],['Sales rep',v('site_rep')],
   ['Building',v('site_btype')],['Size',(G(d,'site_sqft')?Number(G(d,'site_sqft')).toLocaleString('en-US')+' sq ft':'—')+(G(d,'site_floors')?', '+G(d,'site_floors')+' floor(s)':'')],
   ['Budget',G(d,'pv_budget')||any('_budget')||'—'],['Timeline',G(d,'pv_timeline')||any('_timeline')||'—'],
-  ['Competing bids',G(d,'pv_competing')||any('_competing')||'—'],['Current vendor',v('pv_curbrand')]];
+  ['Competing bids',G(d,'pv_competing')||any('_competing')||'—'],['Current vendor',has(d,'pv_current')?v('pv_curbrand'):'—']];
  const used=['pv_company','pv_contact','pv_title','pv_phone','pv_email','pv_address','pv_city','pv_city_other','pv_icp','pv_budget','pv_timeline','pv_competing','pv_curbrand','site_date','site_rep','site_btype','site_sqft','site_floors','pv_scope'];
  if(!full)DEALROWS.forEach(k=>head.splice(head.findIndex(r=>r[0]===k),1));
  const shared=s=>full||!INTERNAL.some(x=>s.t.includes(x));
@@ -170,7 +174,7 @@ function reportModel(d0,sys,full){
  return {company:G(d,'pv_company')||'Unnamed account',sysNames:sys.map(id=>SCHEMA[id].name),head:known(head),intel,systems,score:medScore(R),
   open:full?[...walkGaps(d,sys).map(g=>g.t),...R.filter(r=>!r.ok).map(r=>r.el)]:[],photos:(d.photos||{}).site_photos||[]};
 }
-const pfqFields=()=>PFQ.map(q=>({k:'cctv_'+q.k,l:q.l,t:q.num?'num':q.multi?'multi':'radio',o:q.a.map(x=>x[0])}));
+const pfqFields=()=>PFQ.map(q=>({k:'cctv_'+q.k,l:q.l,showIf:q.showIf,t:q.num?'num':q.multi?'multi':'radio',o:q.a.map(x=>x[0])}));
 const BRAND='Eastern NC Security Solutions',TAGLINE='compliant, secure, and stress-free, all under one roof';
 
 /* ---- printed page ---- */

@@ -47,6 +47,7 @@ function fieldHTML(f,attr='data-fk'){
  const chips=one=>group(`<div class="chips">${f.o.filter(Boolean).map(x=>chip(`${attr}="${f.k}" data-opt="${esc(x)}"${one?' data-one':''}`,esc(x),one)).join('')}</div>`);
  let h;
  if(f.t==='area')h=`<div class="field">${lab}<div class="ta-wrap"><textarea ${at}></textarea><button type="button" class="mic" data-mic aria-label="Dictate: ${esc(f.l)}">${svg('mic')}</button></div></div>`;
+ else if(f.t==='cur')h=`<div class="field toggle">${chip(`${attr}="${f.k}" data-opt="${esc(f.x)}"`,text)}</div>`;
  else if(f.t==='multi')h=chips(false);
  else if(f.t==='radio'||(attr==='data-col'&&f.t==='sel'&&!f.drop&&(f.chips||f.o.length<5)))h=chips(true);
  else if(f.t==='sel')h=`<div class="field">${lab}<select ${at}>${options(f.list?LISTS[f.list]:f.o,'Select')}</select></div>`;
@@ -149,6 +150,7 @@ function sectionPage(){
  const id=route.id,sy=SCHEMA[id],secs=id==='previsit'?PREVISIT:id==='site'?SITE:sy.sections,t=sy&&sysTable(id);
  const acc=secs.map((s,i)=>{
   if(s.table)return '';
+  if(s.cur)return `<div class="curbox">${renderFields(s.f)}</div>`;
   const k=id+i,on=openAccs.has(k),body=(s.pd?renderPD(id,s.pd):'')+(s.f?renderFields(s.f.filter(f=>!selectedSystems.includes(f.notWith))):'')+(s.pfq?renderFields(pfqFields())+'<div class="note" id="pfqResult"></div>':'')+(s.plan?planSectionHTML(id):'');
   return `<div class="acc${on?' open':''}" data-acc="${k}"><h2 class="acc-h"><button type="button" class="acc-head" data-acctoggle aria-expanded="${on}"><span class="ttl">${esc(cleanTitle(s.t))}</span><span class="cnt"></span>${svg('chev','chev')}</button></h2><div class="acc-body">${body}</div></div>`;
  }).join('');
@@ -261,7 +263,7 @@ function pfqRank(){
 }
 function pfqHTML(){
  const {n,rank,tie}=pfqRank();if(!n)return 'Answer the questions to see which platform fits best.';
- return `<b>${tie?`Close call: ${esc(rank[0].l)} or ${esc(rank[1].l)}`:`Best fit: ${esc(rank[0].l)}`}</b> (${n} of ${PFQ.length} answered)<br>${rank.map(r=>`${esc(r.l)}: <b>${r.v}</b>`).join(' · ')}`;
+ return `<b>${tie?`Close call: ${esc(rank[0].l)} or ${esc(rank[1].l)}`:`Best fit: ${esc(rank[0].l)}`}</b> (${n} of ${PFQ.filter(q=>showIfOK(q,walkState)).length} answered)<br>${rank.map(r=>`${esc(r.l)}: <b>${r.v}</b>`).join(' · ')}`;
 }
 /* Suggests a platform only while the rep has not picked one. */
 function suggest(sys,name){

@@ -111,10 +111,18 @@ test('a camera, a door and a fire or intrusion device can each hold more than on
  const [d]=await Promise.all([page.waitForEvent('download'),page.click('[data-pdf="save"]')]);const f=info.outputPath('many.pdf');await d.saveAs(f);expect((await readFile(f)).toString('latin1').match(/\/Subtype \/Image/g)).toHaveLength(7);/* 6 colors and the plan: equal photos are stored once */
 });
 
+test('questions about the current system show only when there is one',async({page})=>{
+ await start(page);await walk(page,'A','fire','cctv','access','burglar');const now=page.locator('.curbox label.chip').first(),q={fire:'fire_panelmfr',cctv:'cctv_curplat',access:'access_curplat',burglar:'burg_panelmfr'};
+ for(const id in q){await to(page,'s/'+id);const f=page.locator('#f_'+q[id]);await expect(now).toContainText('system now');await expect(f).toBeHidden();await now.click();await expect(f).toBeVisible();await f.fill('Brand '+id);await to(page,'home');}
+ await to(page,'s/previsit');await acc(page,'Current System');await expect(page.locator('label.chip:has(input[data-fk="pv_current"]:checked)')).toHaveCount(4);await expect(page.locator('#f_pv_curbrand')).toBeVisible();await to(page,'home');
+ await to(page,'s/fire');await now.click();await expect(page.locator('#f_fire_panelmfr')).toBeHidden();await page.reload();await to(page,'s/fire');await expect(page.locator('#f_fire_panelmfr')).toBeHidden();await to(page,'home');
+ await to(page,'preview');await page.click('[data-pdffull="1"]');await expect(page.locator('#sheet')).toContainText('Brand cctv');await expect(page.locator('#sheet')).not.toContainText('Brand fire');expect(await page.evaluate(()=>walkState.fields.fire_panelmfr)).toBe('Brand fire');
+});
+
 test('answers of removed questions move, and none is lost',async({page})=>{
- await start(page,{[KEY]:{walks:[{id:'o',created:1.79e12,updated:1.79e12,company:'Old',sys:['cctv','fire'],gaps:0,walk:{fields:{pv_company:'Old',cctv_budget:'$8K',fire_budget:'$5K',cctv_timeline:'Spring',cctv_dmpresent:true,pv_signer:'Owner name',fire_exist:true,cctv_lines:['Turret'],cctv_q_view:'__first__'},pd:{},tables:{cctv_cameras:[{loc:'Lobby',lens:'2.8-12 mm'}]},photos:{},plans:{}}}]}});
+ await start(page,{[KEY]:{walks:[{id:'o',created:1.79e12,updated:1.79e12,company:'Old',sys:['cctv','fire'],gaps:0,walk:{fields:{pv_company:'Old',cctv_budget:'$8K',fire_budget:'$5K',cctv_timeline:'Spring',cctv_dmpresent:true,cctv_existing:'XRN-1610',pv_signer:'Owner name',fire_exist:true,cctv_lines:['Turret'],cctv_q_view:'__first__'},pd:{},tables:{cctv_cameras:[{loc:'Lobby',lens:'2.8-12 mm'}]},photos:{},plans:{}}}]}});
  await to(page,'walks');await page.click('[data-walkopen]');const f=await page.evaluate(()=>walkState.fields);
- expect(f).toMatchObject({pv_timeline:'Spring',pv_dmsite:true,pv_dmname:'Owner name',pv_current:['Fire alarm'],cctv_lines:['Turret'],cctv_q_view:['__first__']});for(const x of['$8K','$5K'])expect(f.pv_budget).toContain(x);
+ expect(f).toMatchObject({pv_timeline:'Spring',pv_dmsite:true,pv_dmname:'Owner name',pv_current:['Fire alarm','CCTV / cameras'],cctv_existing:'XRN-1610',cctv_lines:['Turret'],cctv_q_view:['__first__']});for(const x of['$8K','$5K'])expect(f.pv_budget).toContain(x);
  await to(page,'s/cctv');await to(page,'i/cctv/1');await acc(page,'More questions');await expect(page.locator('#f_lens')).toHaveValue('2.8-12 mm');await back(page);await to(page,'home');
  await to(page,'preview');await page.click('[data-pdffull="1"]');await expect(page.locator('#sheet')).toContainText('Hanwha camera lines');
 });
@@ -135,7 +143,7 @@ test('removing a system and adding it again keeps its answers',async({page})=>{
 });
 
 test('platform fit questions suggest a platform',async({page})=>{
- await start(page);await walk(page,'A','cctv');await to(page,'s/cctv');await acc(page,'Platform Fit');const names=await page.$$eval('label.chip input[data-fk^="cctv_q_"]',x=>[...new Set(x.map(i=>i.dataset.fk))]);expect(names).toHaveLength(7);
+ await start(page);await walk(page,'A','cctv');await to(page,'s/cctv');await acc(page,'Platform Fit');await expect(page.locator('#f_cctv_curplat')).toBeHidden();await page.locator('label.chip',{hasText:'There is a camera system now'}).click();const names=await page.$$eval('label.chip input[data-fk^="cctv_q_"]',x=>[...new Set(x.map(i=>i.dataset.fk))]);expect(names).toHaveLength(7);
  for(const n of names)await page.locator(`label:has(input[data-fk="${n}"])`).first().click();for(const [k,v] of[['q_sites','3'],['q_count','40'],['retention','90 days']])await page.fill('#f_cctv_'+k,v);
  await page.locator('#f_cctv_retention').blur();await expect(page.locator('#f_cctv_retention')).toHaveValue('90');await expect(page.locator('#pfqResult')).toContainText('10 of 10 answered');
  const view=page.locator('label:has(input[data-fk="cctv_q_view"])');await view.nth(1).click();expect(await page.evaluate(()=>walkState.fields.cctv_q_view.length)).toBe(2);await expect(page.locator('input[type=number]')).toHaveCount(0);

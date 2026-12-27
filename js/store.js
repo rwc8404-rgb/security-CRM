@@ -124,12 +124,12 @@ const idOK=s=>typeof s==='string'&&/^[\w-]{1,64}$/.test(s);
 const photoOK=s=>idOK(s)||(typeof s==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s));
 function cleanWalk(w){
  w=isObj(w)?w:{};
- const o={fields:{},pd:{},tables:{},photos:{},plans:{},med:{}};
+ const o={v:2,fields:{},pd:{},tables:{},photos:{},plans:{},med:{}};
  for(const [k,v] of Object.entries(isObj(w.fields)?w.fields:{})){
   if(Array.isArray(v))o.fields[k]=v.map(String);
   else if(v===true||typeof v==='string'||typeof v==='number')o.fields[k]=v===true?true:String(v);
  }
- moveRetired(o.fields);
+ moveRetired(o.fields);if(w.v!==2)tickCurrent(o.fields);
  for(const [k,v] of Object.entries(isObj(w.pd)?w.pd:{}))if(Array.isArray(v))
   o.pd[k]=v.filter(isObj).map(x=>({plat:x.plat==='S2 (On-Prem)'?'LenelS2':String(x.plat),crit:String(x.crit)}));
  for(const [k,v] of Object.entries(isObj(w.tables)?w.tables:{}))if(Array.isArray(v))o.tables[k]=v.map(r=>{
@@ -146,6 +146,14 @@ function cleanWalk(w){
  return o;
 }
 const MAXPIN=500;
+/* Walks from before the current system checkbox: tick it where the rep already answered its questions. */
+function tickCurrent(F){
+ CURRENT.concat(PFQ.filter(q=>q.showIf).map(q=>({k:'cctv_'+q.k,showIf:q.showIf}))).forEach(f=>{
+  if(F[f.k]==null||F[f.k]===''||F[f.k]==='No')return;
+  const x=f.showIf.split('=')[1],a=[].concat(F.pv_current||[]);if(!a.includes(x))F.pv_current=[...a,x];
+ });
+ if(F.pv_curbrand&&!F.pv_current)F.pv_current=['Unknown'];
+}
 /* Moves answers of removed questions to the question that replaced them. Nothing is dropped. */
 function moveRetired(F){
  const low=x=>String(x).trim().toLowerCase();

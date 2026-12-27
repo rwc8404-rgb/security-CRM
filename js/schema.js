@@ -30,7 +30,7 @@ const PFQ=[
   ['30 or fewer',{ee:1,ac:1,hw:1},30],['31–90',{hw:2,hy:2},90],['More than 90',{hw:3,hy:1,ee:-1},Infinity]]},
  {k:'q_acom',l:'Do they already use Alarm.com for alarm or access?',why:'Already uses Alarm.com',a:[
   ['Yes',{ac:4}],['No',{}]]},
- {k:'q_reuse',l:'Are there cameras or cabling to reuse?',a:[
+ {k:'q_reuse',showIf:'pv_current=CCTV / cameras',l:'Are there cameras or cabling to reuse?',a:[
   ['Yes, IP cameras and good cable',{hw:2,hy:2}],['Old analog system',{hw:1,hy:1}],['No, all new',{}]]}
 ];
 /* =============== CHECKLIST SCHEMA =============== */
@@ -62,21 +62,26 @@ const SCHEMA={
  fire:{name:'Fire Alarm',icon:'fire',plats:['Edwards EST','Fire-Lite by Honeywell','Other'],
   count:{type:'sum',keys:['fire_nSmoke','fire_nHeat','fire_nDuct','fire_nPull','fire_nHS'],unit:'devices'},
   sections:[
+   {t:'Current System',cur:1,f:[
+    {k:'pv_current',l:'There is a fire alarm system now',t:'cur',x:'Fire alarm'},
+    {k:'fire_panelmfr',l:'Current platform / panel brand',t:'text',showIf:'pv_current=Fire alarm'},
+    {k:'fire_model',l:'Model #',t:'text',showIf:'pv_current=Fire alarm'},
+    {k:'fire_type',l:'System type',t:'sel',o:['Addressable','Conventional','Hybrid','Unknown'],showIf:'pv_current=Fire alarm'},
+    {k:'fire_age',l:'Panel Age (approx)',t:'text',showIf:'pv_current=Fire alarm'},
+    {k:'fire_lastinsp',l:'Last Inspection Date',t:'date',showIf:'pv_current=Fire alarm'},
+    {k:'fire_inspresult',l:'Inspection Result',t:'sel',o:['','Passed','Failed','Deficiencies noted'],showIf:'pv_current=Fire alarm'},
+    {k:'fire_inspco',l:'Inspecting Company',t:'text',showIf:'pv_current=Fire alarm'},
+    {k:'fire_violations',l:'Outstanding violations / deficiencies',t:'area',hint:'pain signal',showIf:'pv_current=Fire alarm'},
+    {k:'fire_asbuilt',l:'As-built drawings available?',t:'toggle',showIf:'pv_current=Fire alarm'},
+    {k:'fire_prevreport',l:'Last inspection report available?',t:'toggle',showIf:'pv_current=Fire alarm'},
+    {k:'fire_monco',l:'Existing monitoring company',t:'text',showIf:'pv_current=Fire alarm'},
+    {k:'fire_contractexp',l:'Monitoring contract expiration',t:'date',showIf:'pv_current=Fire alarm'}
+   ]},
    {t:'Device locations',table:{key:'fire_devices',unit:'Device',opt:1,cols:[
     {k:'loc',l:'Location / Area',t:'text',wide:1},
     {k:'type',l:'Device type',t:'sel',chips:1,o:['Panel','Annunciator','Smoke','Heat','Duct','Pull station','Horn / strobe','Other']},
     {k:'note',l:'Notes',t:'text',wide:1}
    ]}},
-   {t:'B · Existing System Assessment',f:[
-    {k:'fire_type',l:'System type',t:'sel',o:['Addressable','Conventional','Hybrid','Unknown']},
-    {k:'fire_panelmfr',l:'Panel Manufacturer',t:'text'},{k:'fire_model',l:'Model #',t:'text'},
-    {k:'fire_age',l:'Panel Age (approx)',t:'text'},{k:'fire_lastinsp',l:'Last Inspection Date',t:'date'},
-    {k:'fire_inspresult',l:'Inspection Result',t:'sel',o:['','Passed','Failed','Deficiencies noted']},
-    {k:'fire_inspco',l:'Inspecting Company',t:'text'},
-    {k:'fire_violations',l:'Outstanding violations / deficiencies',t:'area',hint:'pain signal'},
-    {k:'fire_asbuilt',l:'As-built drawings available?',t:'toggle'},
-    {k:'fire_prevreport',l:'Last inspection report available?',t:'toggle'}
-   ]},
    {t:'C · Building Survey',f:[
     {k:'fire_occ',l:'Occupancy classification',t:'sel',o:['A-Assembly','B-Business','E-Education','I-Institutional','M-Mercantile','R-Residential','S-Storage','Other']},
     {k:'fire_zones',l:'Number of zones',t:'num'},
@@ -107,8 +112,6 @@ const SCHEMA={
    ]},
    {t:'F · Monitoring & Compliance',f:[
     {k:'fire_mon',l:'Monitoring required?',t:'toggle'},{k:'fire_ul',l:'UL listing required?',t:'toggle'},
-    {k:'fire_monco',l:'Existing monitoring company',t:'text'},
-    {k:'fire_contractexp',l:'Monitoring contract expiration',t:'date'},
     {k:'fire_ahj',l:'Local AHJ / fire marshal: name and contact',t:'text'},
     {k:'fire_permit',l:'Permit required?',t:'toggle'},{k:'fire_permitmuni',l:'Permit municipality',t:'text',showIf:'fire_permit'}
    ]},
@@ -126,6 +129,11 @@ const SCHEMA={
  cctv:{name:'CCTV',icon:'cctv',plats:['Eagle Eye Cloud','Alarm.com Cloud','Hanwha NVR On-Prem','Hybrid'],
   count:{type:'table',key:'cctv_cameras',unit:'cameras'},
   sections:[
+   {t:'Current System',cur:1,f:[
+    {k:'pv_current',l:'There is a camera system now',t:'cur',x:'CCTV / cameras'},
+    {k:'cctv_curplat',l:'Current platform / brand',t:'text',showIf:'pv_current=CCTV / cameras'},
+    {k:'cctv_existing',l:'Existing recorder / camera model numbers',t:'text',hint:'get two model numbers',showIf:'pv_current=CCTV / cameras'}
+   ]},
    {t:'B2 · Platform Fit Questions',pfq:true},
    {t:'Floor Plan & Pins',plan:true},
    {t:'C · Camera Survey by Area',table:{key:'cctv_cameras',cards:true,unit:'Camera',addLabel:'Add camera',cols:[
@@ -154,7 +162,6 @@ const SCHEMA={
     {k:'cctv_retwho',l:'Who set the retention number?',t:'text',hint:'carrier, brand standard, regulator; get a copy'},
     {k:'cctv_nvrloc',l:'NVR or bridge location',t:'text',hint:'secure, cool, powered'},
     {k:'cctv_switch',l:'PoE switch location, free ports, power budget',t:'text'},
-    {k:'cctv_existing',l:'Existing recorder / camera model numbers',t:'text',hint:'get two model numbers'},
     {k:'cctv_users',l:'Concurrent / mobile users',t:'num'}
    ]},
    {t:'E · Integrations & Analytics',f:[
@@ -170,6 +177,12 @@ const SCHEMA={
  access:{name:'Access Control',icon:'access',plats:['Brivo (Cloud)','Alarm.com (Cloud)','LenelS2','Galaxy (On-Prem)','Genetec','Other'],
   count:{type:'table',key:'access_doors',unit:'doors'},
   sections:[
+   {t:'Current System',cur:1,f:[
+    {k:'pv_current',l:'There is an access control system now',t:'cur',x:'Access control'},
+    {k:'access_curplat',l:'Current platform / brand',t:'text',showIf:'pv_current=Access control'},
+    {k:'access_cardfmt',l:'Existing card format',t:'text',hint:'26-bit, 37-bit; get a card in hand',showIf:'pv_current=Access control'},
+    {k:'access_keyowner',l:'Who owns the card format or key?',t:'text',showIf:'pv_current=Access control'}
+   ]},
    {t:'B · Platform Decision',pd:[
     {name:'Brivo (Cloud)',crit:['Internet stable on-site (~500 Kbps/door)','Managing multiple locations, one portal','Open to monthly SaaS subscription','No desire to manage on-site server','Mobile app / remote management required']},
     {name:'Alarm.com (Cloud)',crit:['Already using Alarm.com (intrusion/CCTV)','Wants unified app — alarm+access+cameras','Smaller door count (1–50 doors)','Z-Wave smart lock integration needed','Monthly recurring revenue preferred']},
@@ -201,8 +214,6 @@ const SCHEMA={
    {t:'D · Credentials & Users',f:[
     {k:'access_users',l:'Total credential holders (users)',t:'num'},
     {k:'access_credformat',l:'Credential format',t:'multi',o:['Key fob','Prox card','Smart card','Mobile app','Biometric fingerprint','Biometric facial']},
-    {k:'access_cardfmt',l:'Existing card format',t:'text',hint:'26-bit, 37-bit; get a card in hand'},
-    {k:'access_keyowner',l:'Who owns the card format or key?',t:'text'},
     {k:'access_levels',l:'# access levels / groups',t:'num'},
     {k:'access_schedules',l:'Time schedules (after-hours, weekends)',t:'text'},
     {k:'access_visitor',l:'Visitor management required?',t:'toggle'},
@@ -234,20 +245,23 @@ const SCHEMA={
  burglar:{name:'Burglar / Intrusion',icon:'burglar',plats:['Alarm.com','Other'],
   count:{type:'sum',keys:['burg_zones','burg_motions','burg_contacts','burg_keypads'],unit:'zones/devices'},
   sections:[
+   {t:'Current System',cur:1,f:[
+    {k:'pv_current',l:'There is an intrusion system now',t:'cur',x:'Burglar / intrusion'},
+    {k:'burg_panelmfr',l:'Current platform / panel brand',t:'text',showIf:'pv_current=Burglar / intrusion'},
+    {k:'burg_model',l:'Model #',t:'text',showIf:'pv_current=Burglar / intrusion'},
+    {k:'burg_age',l:'Panel age (approx)',t:'text',showIf:'pv_current=Burglar / intrusion'},
+    {k:'burg_lastsvc',l:'Last service date',t:'date',showIf:'pv_current=Burglar / intrusion'},
+    {k:'burg_exzones',l:'# existing zones',t:'num',showIf:'pv_current=Burglar / intrusion'},
+    {k:'burg_zonelist',l:'Zone list obtained?',t:'toggle',showIf:'pv_current=Burglar / intrusion'},
+    {k:'burg_monco',l:'Existing monitoring company',t:'text',showIf:'pv_current=Burglar / intrusion'},
+    {k:'burg_contractexp',l:'Monitoring contract expiration',t:'date',showIf:'pv_current=Burglar / intrusion'},
+    {k:'burg_monmethod',l:'Current monitoring method',t:'sel',o:['Phone line (POTS)','Cellular','Broadband/IP','Unknown'],showIf:'pv_current=Burglar / intrusion'}
+   ]},
    {t:'Device locations',table:{key:'burg_devices',unit:'Device',opt:1,cols:[
     {k:'loc',l:'Location / Area',t:'text',wide:1},
     {k:'type',l:'Device type',t:'sel',chips:1,o:['Panel','Keypad','Motion','Contact','Glass break','Siren','Panic button','Other']},
     {k:'note',l:'Notes',t:'text',wide:1}
    ]}},
-   {t:'B · Existing System Assessment',f:[
-    {k:'burg_panelmfr',l:'Panel Manufacturer',t:'text'},{k:'burg_model',l:'Model #',t:'text'},
-    {k:'burg_age',l:'Panel age (approx)',t:'text'},{k:'burg_lastsvc',l:'Last service date',t:'date'},
-    {k:'burg_exzones',l:'# existing zones',t:'num'},{k:'burg_zonelist',l:'Zone list obtained?',t:'toggle'},
-    {k:'burg_monco',l:'Existing monitoring company',t:'text'},
-    {k:'burg_contractexp',l:'Monitoring contract expiration',t:'date'},
-    {k:'burg_monmethod',l:'Current monitoring method',t:'sel',o:['Phone line (POTS)','Cellular','Broadband/IP','Unknown']},
-    {k:'burg_cellsignal',l:'Cellular signal strength at panel',t:'sel',o:['','Strong','Moderate','Weak','None']}
-   ]},
    {t:'C · Protection Requirements',f:[
     {k:'burg_extdoors',l:'Total exterior doors',t:'num'},{k:'burg_windows',l:'Total windows',t:'num'},
     {k:'burg_dock',l:'Loading dock / overhead doors',t:'num'},{k:'burg_skylights',l:'Skylights / roof hatches',t:'num'},
@@ -276,6 +290,7 @@ const SCHEMA={
     {k:'burg_insdiscount',l:'Insurance discount for monitored alarm?',t:'toggle'}
    ]},
    {t:'F · Network & Communications',f:[
+    {k:'burg_cellsignal',l:'Cellular signal strength at panel',t:'sel',o:['','Strong','Moderate','Weak','None']},
     {k:'burg_broadband',l:'Internet / broadband at panel?',t:'toggle'},
     {k:'burg_cellbackup',l:'Cellular backup communicator required?',t:'toggle'},
     {k:'burg_primarypath',l:'Primary communication path',t:'sel',o:['Broadband / IP','Cellular (primary)','Cellular (backup only)']}
@@ -309,8 +324,8 @@ const PREVISIT=[
   {k:'pv_leadsource',l:'Lead Source',t:'sel',o:['Cold call / prospecting','Referral','Inbound / website','Existing customer — upsell','Job site / drive-by','Trade show / event']}
  ]},
  {t:'Current System Intel',f:[
-  {k:'pv_current',l:'Systems they currently have',t:'multi',o:['Fire alarm','CCTV / cameras','Access control','Burglar / intrusion','None (new install)','Unknown']},
-  {k:'pv_curbrand',l:'Current brand / provider',t:'text'},
+  {k:'pv_current',l:'Systems they have now',t:'multi',hint:'leave blank for a new install',o:['Fire alarm','CCTV / cameras','Access control','Burglar / intrusion']},
+  {k:'pv_curbrand',l:'Current service company',t:'text',showIf:'pv_current'},
   {k:'pv_reason',l:'Why they are looking, and what they need',t:'area',hint:'pain signal'},
   {k:'pv_cost',l:'What the current problem costs them each year',t:'text',hint:'truck rolls, losses, fines, staff time'},
   {k:'pv_deadline',l:'Deadline that forces a decision',t:'text',hint:'inspection, renewal, opening date'},
