@@ -56,6 +56,10 @@ test('a full fake walk: fire, CCTV, access and intrusion, to ready to quote and 
  expect(await ls(page,DRAFT)).toBeNull();const w=(await ls(page,KEY)).walks;expect(w).toHaveLength(1);expect(w[0].walk.tables.cctv_cameras[2]).toMatchObject({loc:'Office',dri:'Identify',res:'4MP',width:'80'});
 });
 
+test('the short address opens the app',async({page})=>{
+ await seed(page,{encs_skip:'1'});await page.goto('/');await expect(page).toHaveURL(/\/Field_Console_Drive\.html/);await expect(page.locator('#f_pv_company')).toBeVisible();
+});
+
 test('a walk needs a company and a system, and names are shown as text',async({page})=>{
  await start(page);await to(page,'finish');await page.click('[data-savewalk]');await expect(toast(page)).toContainText('company');
  await page.fill('#f_pv_company',"Bob's <b>Bait</b> & Tackle");await to(page,'finish');await page.click('[data-savewalk]');await expect(toast(page)).toContainText('system');

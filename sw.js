@@ -2,8 +2,9 @@
 /* Keeps a copy of the app on the phone, so it opens with no signal.
    Online, each page load gets the newest files. With no signal, or after 3 seconds, it uses the copy.
    One page load never mixes the two. If you add or remove a file, update this list and the version. */
-const CACHE='site-walk-v1',WAIT=3000;
+const CACHE='site-walk-v2',WAIT=3000;
 const FILES=[
+ 'index.html',
  'Field_Console_Drive.html',
  'css/app.css',
  'manifest.webmanifest',

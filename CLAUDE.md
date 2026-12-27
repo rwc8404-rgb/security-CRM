@@ -8,7 +8,7 @@ Do not change these without asking the owner.
 
 - The app is **not a CRM**. It has no dashboard, pipeline or follow-up tracker.
 - The name on the screen is "Security Site Walk".
-- Do not change the file name `Field_Console_Drive.html` or the repo name. Reps have that link.
+- Do not change the file name `Field_Console_Drive.html` or the repo name. Reps have that link. `index.html` only sends the short address to it.
 - Sections: fire alarm, CCTV, access control, intrusion.
 - Walk screen: **one item at a time**. The first screen lists what is done and what is missing. Each camera or door has its own screen, with its photo at the top.
 - Each camera and door gets a photo.
