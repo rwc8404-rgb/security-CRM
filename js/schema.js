@@ -7,14 +7,16 @@ const LISTS={
  cities:['Fayetteville','Kinston','Jacksonville','Wilmington']
 };
 
-/* ---- CCTV platform-fit questions: each answer adds points to a platform ---- */
+/* ---- CCTV platform-fit questions: each answer adds points to a platform ----
+   num: the rep types a number, and the third part of an answer is the highest number it covers.
+   multi: the rep can pick more than one answer. why: how a Yes reads in the report. */
 const PFQ_PLATS=[['ee','Eagle Eye Cloud'],['ac','Alarm.com Cloud'],['hw','Hanwha NVR On-Prem'],['hy','Hybrid']];
 const PFQ=[
- {k:'q_sites',l:'How many locations need cameras?',a:[
-  ['One',{hw:2,ac:1}],['2–5',{ee:2,hy:1,ac:1}],['6 or more',{ee:3,hy:2}]]},
- {k:'q_count',l:'About how many cameras in total?',a:[
-  ['1–16',{ac:2,ee:1,hw:1}],['17–32',{ee:1,ac:1,hw:2,hy:1}],['33–64',{hw:2,hy:2,ee:1}],['65 or more',{hw:3,hy:2}]]},
- {k:'q_view',l:'Who needs to watch the cameras?',a:[
+ {k:'q_sites',l:'How many locations need cameras?',num:'locations',a:[
+  ['One',{hw:2,ac:1},1],['2–5',{ee:2,hy:1,ac:1},5],['6 or more',{ee:3,hy:2},Infinity]]},
+ {k:'q_count',l:'About how many cameras in total?',num:'cameras',a:[
+  ['1–16',{ac:2,ee:1,hw:1},16],['17–32',{ee:1,ac:1,hw:2,hy:1},32],['33–64',{hw:2,hy:2,ee:1},64],['65 or more',{hw:3,hy:2},Infinity]]},
+ {k:'q_view',l:'Who needs to watch the cameras?',multi:1,a:[
   ['Owner on a phone',{ee:2,ac:2}],['Manager on site',{hw:2}],['Several managers or corporate, many sites',{ee:3,hy:1}],['Guard or monitoring station',{hw:2,hy:2}]]},
  {k:'q_it',l:'Who handles IT at this business?',a:[
   ['No one',{ee:2,ac:2}],['Outside IT vendor',{ee:1,hy:1,hw:1}],['In-house IT staff',{hw:3,hy:1}]]},
@@ -22,11 +24,11 @@ const PFQ=[
   ['Fast and steady (2+ Mbps upload per camera)',{ee:2,ac:2,hy:1}],['Limited or shared',{hy:2,hw:1}],['Poor or none',{hw:4}]]},
  {k:'q_pay',l:'How do they want to pay?',a:[
   ['Monthly fee is fine',{ee:2,ac:2}],['One-time purchase',{hw:3}],['No preference',{hy:1}]]},
- {k:'q_priv',l:'Must footage stay on site (privacy or policy)?',a:[
+ {k:'q_priv',l:'Must footage stay on site (privacy or policy)?',why:'Footage must stay on site',a:[
   ['Yes',{hw:3,hy:1,ee:-2,ac:-2}],['No',{ee:1,ac:1}]]},
- {k:'q_ret',l:'How many days of footage must be kept?',a:[
-  ['30 or fewer',{ee:1,ac:1,hw:1}],['31–90',{hw:2,hy:2}],['More than 90',{hw:3,hy:1,ee:-1}]]},
- {k:'q_acom',l:'Do they already use Alarm.com for alarm or access?',a:[
+ {k:'retention',l:'How many days of footage must be kept?',num:'days of footage',a:[
+  ['30 or fewer',{ee:1,ac:1,hw:1},30],['31–90',{hw:2,hy:2},90],['More than 90',{hw:3,hy:1,ee:-1},Infinity]]},
+ {k:'q_acom',l:'Do they already use Alarm.com for alarm or access?',why:'Already uses Alarm.com',a:[
   ['Yes',{ac:4}],['No',{}]]},
  {k:'q_reuse',l:'Are there cameras or cabling to reuse?',a:[
   ['Yes, IP cameras and good cable',{hw:2,hy:2}],['Old analog system',{hw:1,hy:1}],['No, all new',{}]]}
@@ -35,8 +37,9 @@ const PFQ=[
 const SITE=[
  {t:'Site Details',f:[
   {k:'site_date',l:'Date of Walk',t:'date'},{k:'site_rep',l:'Sales Rep',t:'text'},
-  {k:'site_btype',l:'Building Type / Occupancy',t:'text'},
+  {k:'site_btype',l:'Building type',t:'text'},
   {k:'site_sqft',l:'Square Footage',t:'num'},{k:'site_floors',l:'Floors',t:'num'},
+  {k:'site_it',l:'IT contact',t:'text',hint:'name and phone'},
   {k:'site_salt',l:'Near salt water?',t:'toggle',hint:'needs corrosion-resistant housings'},
   {k:'site_compliance',l:'Compliance rules that apply',t:'multi',o:['NFPA 72','HIPAA','DEA','OSHA','PCI','CJIS','NDAA / federal work','Franchise brand standard','Insurance carrier','Other']}
  ]},
@@ -53,11 +56,6 @@ const SITE=[
 const propNotes=(p,plats)=>[
  {k:p+'_projtype',l:'Project Type',t:'radio',o:['New Install','Retrofit / Upgrade','Takeover']},
  {k:p+'_platform',l:'Recommended Platform',t:'sel',o:plats,req:1},
- {k:p+'_budget',l:'Budget range discussed',t:'text',req:1,hint:'e.g. $8K–$15K'},
- {k:p+'_timeline',l:'Estimated install timeline',t:'text',req:1},
- {k:p+'_competing',l:'Competing bids expected from',t:'text',hint:'type None if there are none'},
- {k:p+'_dmpresent',l:'Decision maker present at walk?',t:'toggle'},
- {k:p+'_next',l:'Next step / follow-up date',t:'text'},
  {k:p+'_notes',l:'Notes',t:'area'}
 ];
 const SCHEMA={
@@ -65,7 +63,6 @@ const SCHEMA={
   count:{type:'sum',keys:['fire_nSmoke','fire_nHeat','fire_nDuct','fire_nPull','fire_nHS'],unit:'devices'},
   sections:[
    {t:'B · Existing System Assessment',f:[
-    {k:'fire_exist',l:'Existing fire alarm system?',t:'toggle'},
     {k:'fire_type',l:'System type',t:'sel',o:['Addressable','Conventional','Hybrid','Unknown']},
     {k:'fire_panelmfr',l:'Panel Manufacturer',t:'text'},{k:'fire_model',l:'Model #',t:'text'},
     {k:'fire_age',l:'Panel Age (approx)',t:'text'},{k:'fire_lastinsp',l:'Last Inspection Date',t:'date'},
@@ -77,7 +74,7 @@ const SCHEMA={
    ]},
    {t:'C · Building Survey',f:[
     {k:'fire_occ',l:'Occupancy classification',t:'sel',o:['A-Assembly','B-Business','E-Education','I-Institutional','M-Mercantile','R-Residential','S-Storage','Other']},
-    {k:'fire_zones',l:'Number of zones / floors',t:'num'},
+    {k:'fire_zones',l:'Number of zones',t:'num'},
     {k:'fire_sprinkler',l:'Sprinkler system present?',t:'toggle'},{k:'fire_sprinkpart',l:'Partial sprinkler coverage only?',t:'toggle'},
     {k:'fire_ahu',l:'# HVAC / air-handling units (duct detectors)',t:'num'},
     {k:'fire_hood',l:'Kitchen hood suppression tie-in?',t:'toggle'},
@@ -110,10 +107,9 @@ const SCHEMA={
     {k:'fire_mon',l:'Monitoring required?',t:'toggle'},{k:'fire_ul',l:'UL listing required?',t:'toggle'},
     {k:'fire_monco',l:'Existing monitoring company',t:'text'},
     {k:'fire_contractexp',l:'Monitoring contract expiration',t:'date'},
-    {k:'fire_insdriving',l:'Insurance requirement driving project?',t:'toggle'},
-    {k:'fire_nfpa',l:'NFPA 72 compliance required?',t:'toggle'},
-    {k:'fire_ahj',l:'Local AHJ (Authority Having Jurisdiction)',t:'text'},{k:'fire_ahjcontact',l:'AHJ / fire marshal contact',t:'text'},
-    {k:'fire_permit',l:'Permit required?',t:'toggle'},{k:'fire_permitmuni',l:'Permit municipality',t:'text'}
+    
+    {k:'fire_ahj',l:'Local AHJ / fire marshal: name and contact',t:'text'},
+    {k:'fire_permit',l:'Permit required?',t:'toggle'},{k:'fire_permitmuni',l:'Permit municipality',t:'text',showIf:'fire_permit'}
    ]},
    {t:'G · Infrastructure & Installation',f:[
     {k:'fire_panelloc',l:'Proposed panel location',t:'text'},
@@ -130,11 +126,6 @@ const SCHEMA={
  cctv:{name:'CCTV',icon:'cctv',plats:['Eagle Eye Cloud','Alarm.com Cloud','Hanwha NVR On-Prem','Hybrid'],
   count:{type:'table',key:'cctv_cameras',unit:'cameras'},
   sections:[
-   {t:'B · Platform Decision',pd:[
-    {name:'Eagle Eye Networks (Cloud)',crit:['Internet upload ≥1–2 Mbps per camera','No on-site NVR/server to maintain','Multiple locations, one dashboard','Monthly subscription acceptable','Remote + mobile viewing required']},
-    {name:'Hanwha NVR (On-Prem)',crit:['Prefers one-time hardware purchase','Internet unreliable/unavailable','Data privacy — no cloud storage','IT staff to manage on-site NVR','Single site, no multi-location need']},
-    {name:'Alarm.com (Cloud — Unified)',crit:['Already using Alarm.com (intrusion/access)','Smaller count (1–32 cameras)','One app for alarm + cameras + access','Z-Wave / smart building integration','Monthly recurring revenue preferred']}
-   ]},
    {t:'B2 · Platform Fit Questions',pfq:true},
    {t:'Floor Plan & Pins',plan:true},
    {t:'C · Camera Survey by Area',table:{key:'cctv_cameras',cards:true,unit:'Camera',addLabel:'Add camera',cols:[
@@ -142,7 +133,7 @@ const SCHEMA={
     {k:'purpose',l:'What must it show?',t:'text',wide:1},
     {k:'dri',l:'Detail needed',t:'sel',o:['Detect','Recognize','Identify','License plate']},
     {k:'width',l:'Scene width (ft)',t:'num'},{k:'io',l:'In/Out',t:'sel',o:['Indoor','Outdoor']},
-    {k:'type',l:'Type',t:'sel',o:['Bullet','Dome','Turret','Varifocal','PTZ','Fisheye','LPR']},
+    {k:'type',l:'Camera type',t:'sel',chips:1,o:['PTZ','Dome','Bullet','Varifocal','Turret','Fisheye','LPR']},
     {k:'res',l:'Res',t:'sel',o:['4MP','8MP','12MP']},
     {k:'ir',l:'IR?',t:'sel',o:['Yes','No']},{k:'irrange',l:'IR Range (ft)',t:'num'},
     {k:'light',l:'Light problem',t:'sel',o:['None','Glass entrance','Roll-up door','West-facing','Dark at night']},
@@ -152,31 +143,24 @@ const SCHEMA={
     {k:'mount',l:'Mounting Surface',t:'sel',o:['Wall','Ceiling','Pole','Parapet','Junction box','Pendant']},
     {k:'material',l:'Wall / Ceiling Material',t:'sel',o:['Drywall','Concrete / CMU','Drop ceiling','Metal','Other']},
     {k:'ceilht',l:'Mount Height (ft)',t:'num'},
-    {k:'lens',l:'Lens / Hanwha series',t:'text'},
+    {k:'lens',l:'Lens',t:'sel',drop:1,o:['Varifocal','Fixed']},
     {k:'run',l:'Cable Run (ft)',t:'num'},
     {k:'conduit',l:'Existing Conduit?',t:'sel',o:['Yes','No']},
-    {k:'poe',l:'PoE Switch Available?',t:'sel',o:['Yes','No']},
     {k:'special',l:'Special Needs',t:'text',wide:1}
    ]}},
    {t:'D · Network & Storage',f:[
-    {k:'cctv_isp',l:'Internet provider / upload speed',t:'text'},
-    {k:'cctv_itmgr',l:'Who manages IT / network',t:'text'},
+    {k:'cctv_isp',l:'Internet provider',t:'text'},
     {k:'cctv_vlan',l:'Dedicated VLAN for cameras available?',t:'toggle'},
-    {k:'cctv_retention',l:'Storage retention (days)',t:'num'},
     {k:'cctv_retwho',l:'Who set the retention number?',t:'text',hint:'carrier, brand standard, regulator; get a copy'},
-    {k:'cctv_compretention',l:'Compliance retention (HIPAA/legal, days)',t:'num'},
     {k:'cctv_nvrloc',l:'NVR or bridge location',t:'text',hint:'secure, cool, powered'},
     {k:'cctv_switch',l:'PoE switch location, free ports, power budget',t:'text'},
     {k:'cctv_existing',l:'Existing recorder / camera model numbers',t:'text',hint:'get two model numbers'},
-    {k:'cctv_cablereuse',l:'Existing cable usable?',t:'toggle'},
     {k:'cctv_users',l:'Concurrent / mobile users',t:'num'}
    ]},
    {t:'E · Integrations & Analytics',f:[
-    {k:'cctv_lines',l:'Hanwha camera lines',t:'multi',o:['Outdoor Bullet','Indoor Dome','Turret','Outdoor Dome','PTZ','AI/Analytics']},
-    {k:'cctv_acint',l:'Access control integration?',t:'toggle'},
+    {k:'cctv_acint',l:'Access control integration?',t:'toggle',notWith:'access'},
     {k:'cctv_intint',l:'Intrusion (alarm-triggered recording)?',t:'toggle'},
     {k:'cctv_analytics',l:'Video analytics needed',t:'multi',o:['Motion detection','Line crossing','Loitering','Crowd detection','Facial recognition','LPR']},
-    {k:'cctv_hipaa',l:'HIPAA / compliance requirements for footage?',t:'toggle'},
     {k:'cctv_private',l:'Areas where a camera is a privacy problem',t:'text'},
     {k:'cctv_specialenv',l:'Explosion-proof or special environment',t:'text'},
     {k:'cctv_wontwork',l:'Request that will not work, and what will',t:'area',hint:'say so during the walk'}
@@ -240,13 +224,11 @@ const SCHEMA={
    ]},
    {t:'F · Infrastructure & Power',f:[
     {k:'access_panelloc',l:'Controller / panel location',t:'text'},
-    {k:'access_power',l:'Power available at each door?',t:'toggle'},
     {k:'access_poe',l:'PoE network drops at doors?',t:'toggle'},
     {k:'access_ports',l:'Free switch ports and PoE budget',t:'text'},
     {k:'access_firepanel',l:'Fire panel location and who services it',t:'text',hint:'required for any mag lock'},
-    {k:'access_ups',l:'Battery backup / UPS required?',t:'toggle'},
-    {k:'access_wiring',l:'Wiring accessibility',t:'multi',o:['Open ceiling','Finished walls','Conduit available','Mixed']},
-    {k:'access_itmgr',l:'Who manages IT / network on-site',t:'text'}
+    {k:'access_ups',l:'Battery backup / UPS required?',t:'toggle'}
+    
    ]},
    {t:'G · Proposal Notes & Next Steps',f:propNotes('access',['Brivo (Cloud)','Alarm.com (Cloud)','LenelS2','Galaxy (On-Prem)','Genetec','Other'])}
   ]},
@@ -254,7 +236,6 @@ const SCHEMA={
   count:{type:'sum',keys:['burg_zones','burg_motions','burg_contacts','burg_keypads'],unit:'zones/devices'},
   sections:[
    {t:'B · Existing System Assessment',f:[
-    {k:'burg_exist',l:'Existing burglar alarm on-site?',t:'toggle'},
     {k:'burg_panelmfr',l:'Panel Manufacturer',t:'text'},{k:'burg_model',l:'Model #',t:'text'},
     {k:'burg_age',l:'Panel age (approx)',t:'text'},{k:'burg_lastsvc',l:'Last service date',t:'date'},
     {k:'burg_exzones',l:'# existing zones',t:'num'},{k:'burg_zonelist',l:'Zone list obtained?',t:'toggle'},
@@ -288,9 +269,8 @@ const SCHEMA={
    ],f:[
     {k:'burg_appusers',l:'Alarm.com app user count',t:'num'},
     {k:'burg_rmr',l:'Monthly RMR plan',t:'sel',o:['Basic','Standard','Expanded']},
-    {k:'burg_chekt',l:'Chekt video verification selected?',t:'toggle',hint:'reduces false dispatch'},
     {k:'burg_monplan',l:'Monitoring plan',t:'sel',o:['Chekt video verification','Standard central station','Self-monitoring (app)']},
-    {k:'burg_chektcams',l:'Cameras for Chekt verification',t:'text',showIf:'burg_chekt'},
+    {k:'burg_chektcams',l:'Cameras for Chekt verification',t:'text',showIf:'burg_monplan=Chekt video verification'},
     {k:'burg_central',l:'Central station and dispatch steps',t:'text'},
     {k:'burg_falsehist',l:'False alarm history at location',t:'area',hint:'pain signal'},
     {k:'burg_insdiscount',l:'Insurance discount for monitored alarm?',t:'toggle'}
@@ -298,19 +278,17 @@ const SCHEMA={
    {t:'F · Network & Communications',f:[
     {k:'burg_broadband',l:'Internet / broadband at panel?',t:'toggle'},
     {k:'burg_cellbackup',l:'Cellular backup communicator required?',t:'toggle'},
-    {k:'burg_primarypath',l:'Primary communication path',t:'sel',o:['Broadband / IP','Cellular (primary)','Cellular (backup only)']},
-    {k:'burg_itcontact',l:'IT contact for network access',t:'text'}
+    {k:'burg_primarypath',l:'Primary communication path',t:'sel',o:['Broadband / IP','Cellular (primary)','Cellular (backup only)']}
    ]},
    {t:'G · Compliance & Permitting',f:[
     {k:'burg_permit',l:'Alarm permit required?',t:'toggle'},{k:'burg_permitno',l:'Existing permit # on file',t:'text'},
-    {k:'burg_muni',l:'Municipality / jurisdiction',t:'text'},
     {k:'burg_falseord',l:'False alarm ordinance in jurisdiction?',t:'toggle'},{k:'burg_fines',l:'False alarm fines',t:'text',showIf:'burg_falseord'},
     {k:'burg_ul',l:'UL listing required by insurance?',t:'toggle'},
     {k:'burg_carrier',l:'Insurance carrier',t:'text'}
    ]},
    {t:'Floor Plan & Pins',plan:true},
    {t:'H · Proposal Notes & Next Steps',f:[
-    {k:'burg_zones',l:'Approx zone count',t:'num'},{k:'burg_motions',l:'Motion detectors',t:'num'},
+    {k:'burg_zones',l:'New zone count',t:'num'},{k:'burg_motions',l:'Motion detectors',t:'num'},
     {k:'burg_contacts',l:'Door/window contacts',t:'num'},{k:'burg_keypads',l:'Keypads',t:'num'},
     ...propNotes('burglar',['Alarm.com','Other'])
    ]}
@@ -332,27 +310,36 @@ const PREVISIT=[
  ]},
  {t:'Current System Intel',f:[
   {k:'pv_current',l:'Systems they currently have',t:'multi',o:['Fire alarm','CCTV / cameras','Access control','Burglar / intrusion','None (new install)','Unknown']},
-  {k:'pv_curbrand',l:'Current brand / provider',t:'text'},{k:'pv_sysage',l:'System age (approx)',t:'text'},
-  {k:'pv_reason',l:'Reason they are looking',t:'area',hint:'pain signal'},
-  {k:'pv_notes',l:'What they said they need / key concerns',t:'area'},
+  {k:'pv_curbrand',l:'Current brand / provider',t:'text'},
+  {k:'pv_reason',l:'Why they are looking, and what they need',t:'area',hint:'pain signal'},
   {k:'pv_cost',l:'What the current problem costs them each year',t:'text',hint:'truck rolls, losses, fines, staff time'},
   {k:'pv_deadline',l:'Deadline that forces a decision',t:'text',hint:'inspection, renewal, opening date'},
   {k:'pv_urgency',l:'Urgency signals heard on call',t:'multi',o:['Failed inspection','Insurance requirement','Break-in / incident','System not working','New location / expanding','Renewing / switching vendors']}
  ]},
  {t:'Decision-Maker & Deal Intel',f:[
-  {k:'pv_dm',l:'Who is the decision maker?',t:'sel',o:['','Owner / operator','Facilities manager','Regional manager','Property manager','Other']},
-  {k:'pv_dmname',l:'Decision-maker name',t:'text',hint:'the Economic Buyer'},
-  {k:'pv_signer',l:'Who signs the purchase order?',t:'text',hint:'name and title'},
+  {k:'pv_dm',l:'Role of the decision maker',t:'sel',o:['','Owner / operator','Facilities manager','Regional manager','Property manager','Other']},
+  {k:'pv_dmname',l:'Who signs the purchase order?',t:'text',hint:'name and title'},
   {k:'pv_criteria',l:'What must the winning bid prove?',t:'area',hint:'pass inspection, one platform, response time'},
   {k:'pv_decproc',l:'How they approve it',t:'multi',o:['Owner approves','Facilities approves','Board or committee review','Public procurement']},
   {k:'pv_paper',l:'Contract and purchasing path',t:'text',hint:'our paper or theirs? how many weeks?'},
   {k:'pv_champion',l:'Champion',t:'text',hint:'who inside will push for this project?'},
   {k:'pv_champchecks',l:'Champion checks',t:'multi',o:['Can reach the signer','Has a personal stake','Has done something for us']},
-  {k:'pv_dmsite',l:'DM will be at site visit?',t:'toggle'},
-  {k:'pv_budget',l:'Budget range mentioned',t:'text'},{k:'pv_timeline',l:'Timeline to buy',t:'text'},
-  {k:'pv_competing',l:'Competing bids expected from',t:'text',hint:'type None if there are none'}
- ]},
- {t:'Systems to Scope This Visit',f:[
-  {k:'pv_scope',l:'Select systems to scope',t:'multi',o:['Fire alarm','CCTV','Access control','Burglar / intrusion']}
+  {k:'pv_dmsite',l:'Decision maker at the walk?',t:'toggle'},
+  {k:'pv_budget',l:'Budget range',t:'text',hint:'e.g. $8K–$15K'},{k:'pv_timeline',l:'Timeline to buy and install',t:'text'},
+  {k:'pv_competing',l:'Competing bids expected from',t:'text',hint:'type None if there are none'},
+  {k:'pv_next',l:'Next step / follow-up date',t:'text'}
  ]}
 ];
+
+/* =============== REMOVED QUESTIONS ===============
+   Walks on phones still hold these answers. to: the answer moves to that question.
+   add: a tick moves to that choice of a list. The others stay in the walk, and the internal copy shows them. */
+const RETIRED={
+ pv_signer:{to:'pv_dmname'},pv_notes:{to:'pv_reason'},cctv_itmgr:{to:'site_it'},access_itmgr:{to:'site_it'},burg_itcontact:{to:'site_it'},fire_ahjcontact:{to:'fire_ahj'},
+ fire_exist:{add:['pv_current','Fire alarm']},burg_exist:{add:['pv_current','Burglar / intrusion']},fire_nfpa:{add:['site_compliance','NFPA 72']},fire_insdriving:{add:['pv_urgency','Insurance requirement']},
+ pv_sysage:{l:'System age (approx)'},pv_scope:{l:'Systems to scope'},cctv_lines:{l:'Hanwha camera lines'},cctv_q_ret:{l:'Days of footage'},cctv_compretention:{l:'Compliance retention (days)'},
+ cctv_hipaa:{l:'HIPAA / compliance requirements for footage'},cctv_cablereuse:{l:'Existing cable usable'},access_power:{l:'Power available at each door'},access_wiring:{l:'Wiring accessibility'},
+ burg_muni:{l:'Municipality / jurisdiction'},burg_chekt:{l:'Chekt video verification'}
+};
+Object.keys(SCHEMA).forEach(p=>['budget','timeline','competing','next'].forEach(x=>{RETIRED[p+'_'+x]={to:'pv_'+x,from:SCHEMA[p].name};}));
+Object.keys(SCHEMA).forEach(p=>{RETIRED[p+'_dmpresent']={to:'pv_dmsite'};});

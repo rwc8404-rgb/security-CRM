@@ -129,6 +129,7 @@ function cleanWalk(w){
   if(Array.isArray(v))o.fields[k]=v.map(String);
   else if(v===true||typeof v==='string'||typeof v==='number')o.fields[k]=v===true?true:String(v);
  }
+ moveRetired(o.fields);
  for(const [k,v] of Object.entries(isObj(w.pd)?w.pd:{}))if(Array.isArray(v))
   o.pd[k]=v.filter(isObj).map(x=>({plat:x.plat==='S2 (On-Prem)'?'LenelS2':String(x.plat),crit:String(x.crit)}));
  for(const [k,v] of Object.entries(isObj(w.tables)?w.tables:{}))if(Array.isArray(v))o.tables[k]=v.map(r=>{
@@ -144,6 +145,19 @@ function cleanWalk(w){
  return o;
 }
 const MAXPIN=500;
+/* Moves answers of removed questions to the question that replaced them. Nothing is dropped. */
+function moveRetired(F){
+ const low=x=>String(x).trim().toLowerCase();
+ for(const [k,m] of Object.entries(RETIRED)){
+  const v=F[k];if(v==null||v===''||(!m.to&&!m.add))continue;
+  if(m.add){const [t,x]=m.add,a=[].concat(F[t]||[]);if(!a.includes(x))a.push(x);F[t]=a;}
+  else if(F[m.to]==null||F[m.to]==='')F[m.to]=v;
+  else if(v!==true&&!low(F[m.to]).includes(low(v)))F[m.to]+=`; ${m.from?m.from+': ':''}${v}`;
+  delete F[k];
+ }
+ if(F.burg_chekt&&!F.burg_monplan){F.burg_monplan='Chekt video verification';delete F.burg_chekt;}
+ if(typeof F.cctv_q_view==='string')F.cctv_q_view=[F.cctv_q_view];
+}
 function cleanWalkRecord(w){
  if(!isObj(w)||!idOK(w.id))return null;
  const o={id:w.id,created:+w.created||Date.now(),updated:+w.updated||+w.created||Date.now(),company:String(w.company||''),

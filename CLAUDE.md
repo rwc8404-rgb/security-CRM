@@ -16,12 +16,20 @@ Do not change these without asking the owner.
 - A PDF that the rep can email or download.
 - Each rep sees only their own walks.
 - City "Other" has a free text field. ICP category names can be changed in Settings. The CCTV section has questions that help pick the platform.
+- Ask each thing once. Budget, timeline, competing bids and next step are asked in Customer only, not again for each system.
+- "Who needs to watch the cameras?" takes more than one answer.
+- The rep picks the camera type (PTZ, dome, bullet, varifocal, turret) when dropping a pin. The pin shows the number and the type. There is no question for Hanwha camera lines.
+- Lens is a dropdown: Varifocal or Fixed.
+- Every number can be typed. No up and down buttons.
+- The customer copy has no camera notes. It keeps the camera locations on the site map.
 - Never delete saved data without asking the owner. This includes old CRM records in the same storage key.
 
 ## Choices made while building (the owner can change them)
 
-- "Ready to quote" needs two things: nothing missing from the walk (company, address, site photo, platform, a location and a photo for each camera and door), and at least 4 of 8 MEDDPICC items marked Confirmed. Assumed counts as zero.
+- "Ready to quote" needs two things: nothing missing from the walk (company, address, site photo, platform, a location and a photo for each camera and door, a type for each camera), and at least 4 of 8 MEDDPICC items marked Confirmed. Assumed counts as zero.
 - The PDF has two copies. The customer copy leaves out budget, competitors, deal notes and the deal check. The internal copy has every answer.
+- In the customer copy, each camera has its number, location, type and photo only.
+- `RETIRED` in `js/schema.js` lists the removed questions. Their old answers move to the question that replaced them, or show in the internal copy.
 - A walk without a sign-in stays on the phone only, and anyone who uses that phone can see it.
 
 ## Code

@@ -4,8 +4,10 @@ const freshWalk=()=>({fields:{},pd:{},tables:{},photos:{},plans:{},med:{}});
 let walkState=freshWalk(),selectedSystems=[],editingWalkId=null,touched=false,restoredAt=0,leaving=false;
 let route={page:'home'};
 
+/* Numbers are typed. "1,200 sq ft" becomes 1200. */
+const num=t=>(/\d+(\.\d+)?|\.\d+/.exec(t.replace(/,/g,''))||[''])[0];
 function readInput(inp){
- const v=()=>inp.dataset.one!=null?(inp.checked?inp.dataset.opt:''):inp.value.trim();
+ const v=()=>inp.dataset.one!=null?(inp.checked?inp.dataset.opt:''):inp.dataset.num!=null?num(inp.value):inp.value.trim();
  if(inp.dataset.one!=null&&inp.checked)$$('input',inp.closest('.chips')).forEach(x=>{if(x!==inp)x.checked=false;});
  if(inp.dataset.col){const r=curRow(),x=v();if(x)r[inp.dataset.col]=x;else delete r[inp.dataset.col];return;}
  if(inp.dataset.pd){
@@ -46,13 +48,13 @@ function fieldHTML(f,attr='data-fk'){
  let h;
  if(f.t==='area')h=`<div class="field">${lab}<div class="ta-wrap"><textarea ${at}></textarea><button type="button" class="mic" data-mic aria-label="Dictate: ${esc(f.l)}">${svg('mic')}</button></div></div>`;
  else if(f.t==='multi')h=chips(false);
- else if(f.t==='radio'||(attr==='data-col'&&f.t==='sel'&&f.o.length<5))h=chips(true);
+ else if(f.t==='radio'||(attr==='data-col'&&f.t==='sel'&&!f.drop&&(f.chips||f.o.length<5)))h=chips(true);
  else if(f.t==='sel')h=`<div class="field">${lab}<select ${at}>${options(f.list?LISTS[f.list]:f.o,'Select')}</select></div>`;
  else if(f.t==='toggle')h=`<div class="field toggle">${chip(at,text)}</div>`;
  else if(f.t==='photos')h=group(`<div class="photostrip" data-photofield="${f.k}"></div><div class="plan-add">${fileBtn('camera','Take photo',`data-photo="${f.k}" capture="environment"`)}${fileBtn('image','From library',`data-photo="${f.k}" multiple`)}</div>`);
  else{
-  const type={num:'number',date:'date',email:'email',tel:'tel'}[f.t]||'text';
-  h=`<div class="field">${lab}<input type="${type}" ${at}${f.t==='num'?' inputmode="decimal" min="0" step="any"':''}${f.t==='email'?' autocapitalize="off"':''}></div>`;
+  const type={date:'date',email:'email',tel:'tel'}[f.t]||'text';
+  h=`<div class="field">${lab}<input type="${type}" ${at}${f.t==='num'?' inputmode="decimal" data-num autocomplete="off"':''}${f.t==='email'?' autocapitalize="off"':''}></div>`;
  }
  return f.showIf?`<div data-showif="${esc(f.showIf)}" hidden>${h}</div>`:h;
 }
@@ -142,12 +144,12 @@ function bannerHTML(){
 
 /* ---- one section: customer, site or a system ---- */
 const openAccs=new Set(['previsit0','site0','site2']);
-const cleanTitle=t=>t.replace(/^[A-Z]\d? · /,'').replace(/^Proposal Notes & Next Steps$/,'Platform, budget and notes');
+const cleanTitle=t=>t.replace(/^[A-Z]\d? · /,'').replace(/^Proposal Notes & Next Steps$/,'Platform and notes');
 function sectionPage(){
  const id=route.id,sy=SCHEMA[id],secs=id==='previsit'?PREVISIT:id==='site'?SITE:sy.sections,t=sy&&sysTable(id);
  const acc=secs.map((s,i)=>{
   if(s.table)return '';
-  const k=id+i,on=openAccs.has(k),body=(s.pd?renderPD(id,s.pd):'')+(s.f?renderFields(s.f):'')+(s.pfq?renderFields(pfqFields())+'<div class="note" id="pfqResult"></div>':'')+(s.plan?planSectionHTML(id):'');
+  const k=id+i,on=openAccs.has(k),body=(s.pd?renderPD(id,s.pd):'')+(s.f?renderFields(s.f.filter(f=>!selectedSystems.includes(f.notWith))):'')+(s.pfq?renderFields(pfqFields())+'<div class="note" id="pfqResult"></div>':'')+(s.plan?planSectionHTML(id):'');
   return `<div class="acc${on?' open':''}" data-acc="${k}"><h2 class="acc-h"><button type="button" class="acc-head" data-acctoggle aria-expanded="${on}"><span class="ttl">${esc(cleanTitle(s.t))}</span><span class="cnt"></span>${svg('chev','chev')}</button></h2><div class="acc-body">${body}</div></div>`;
  }).join('');
  return {title:sy?sy.name:id==='site'?'Site and photos':'Customer',sub:companyName(),back:'home',head:outBtn(),
@@ -157,7 +159,7 @@ function sectionPage(){
 }
 function drawItems(){
  const box=$('#itemList');if(!box)return;const id=route.id,t=sysTable(id),d=walkState,list=itemList(d,id);
- box.innerHTML=(list.length?`<div class="list">${list.map(x=>{const m=itemMissing(x.r);return `<button type="button" class="hrow" data-goto="i/${id}/${x.n}"><span class="i pic">${x.r._photo?'<img alt="">':svg('camera')}</span><span class="n">${t.unit} ${x.n}${x.r.loc?': '+esc(x.r.loc):''}<small${m.length?' class="bad"':''}>${m.length?esc(cap(m.join(', '))):'Photo and location saved'}</small></span>${m.length?svg('chev','right'):svg('check','okc')}</button>`;}).join('')}</div>`:'')
+ box.innerHTML=(list.length?`<div class="list">${list.map(x=>{const m=itemMissing(x.r,id);return `<button type="button" class="hrow" data-goto="i/${id}/${x.n}"><span class="i pic">${x.r._photo?'<img alt="">':svg('camera')}</span><span class="n">${t.unit} ${x.n}${itemName(x.r)?': '+esc(itemName(x.r)):''}<small${m.length?' class="bad"':''}>${m.length?esc(cap(m.join(', '))):'Complete'}</small></span>${m.length?svg('chev','right'):svg('check','okc')}</button>`;}).join('')}</div>`:'')
   +`<button type="button" class="btn ${list.length?'btn-ghost':'btn-primary'} btn-block" data-goto="i/${id}/${nextItem(id)}">${svg('plus')}${list.length?`Add ${t.unit.toLowerCase()} ${nextItem(id)}`:`Add the first ${t.unit.toLowerCase()}`}</button>`;
  $$('.pic img',box).forEach((im,i)=>setImg(im,list.filter(x=>x.r._photo)[i].r._photo));
 }
@@ -165,14 +167,14 @@ function drawItems(){
 const nextItem=id=>Math.min(MAXPIN,Math.max(0,...itemList(walkState,id).map(x=>x.n))+1);
 
 /* ---- one camera or door ---- */
-const MAINCOLS={cctv_cameras:['loc','purpose','dri'],access_doors:['loc','dtype','hw','egress']};
+const MAINCOLS={cctv_cameras:['loc','type','purpose','dri'],access_doors:['loc','dtype','hw','egress']};
 let moreOpen=false;
 function itemPage(){
  const {id,n}=route,t=sysTable(id),r=curRow(),main=MAINCOLS[t.key],more=t.cols.filter(c=>!main.includes(c.k)),last=Math.max(n,nextItem(id)-1),u=t.unit;
  const nums=Array.from({length:last},(_,i)=>i+1),rows=rowsOf(t.key),used=itemList(walkState,id);
  const f=c=>fieldHTML({...c,hint:''},'data-col');
  return {title:`${u} ${n} of ${last}`,sub:companyName(),back:'s/'+id,head:outBtn(),
-  body:`<div class="nums" role="group" aria-label="${u}s">${nums.map(i=>`<button type="button" data-goitem="${i}"${i===n?' aria-current="true"':''} class="${rows[i-1]&&used.some(x=>x.n===i)&&!itemMissing(rows[i-1]).length?'d':''}" aria-label="${u} ${i}">${i}</button>`).join('')}<button type="button" data-goitem="${nextItem(id)}" aria-label="Add ${u.toLowerCase()}">+</button></div>
+  body:`<div class="nums" role="group" aria-label="${u}s">${nums.map(i=>`<button type="button" data-goitem="${i}"${i===n?' aria-current="true"':''} class="${rows[i-1]&&used.some(x=>x.n===i)&&!itemMissing(rows[i-1],id).length?'d':''}" aria-label="${u} ${i}">${i}</button>`).join('')}<button type="button" data-goitem="${nextItem(id)}" aria-label="Add ${u.toLowerCase()}">+</button></div>
    <div id="itemPhoto"></div>${main.map(k=>f(t.cols.find(c=>c.k===k))).join('')}<div id="itemNotes"></div>
    <div class="acc${moreOpen?' open':''}" data-acc="more"><h2 class="acc-h"><button type="button" class="acc-head" data-acctoggle aria-expanded="${moreOpen}"><span class="ttl">More questions</span><span class="cnt"></span>${svg('chev','chev')}</button></h2><div class="acc-body">${more.map(f).join('')}</div></div>
    <button type="button" class="linkbtn" data-delitem>Delete ${u.toLowerCase()} ${n}</button>`,
@@ -191,7 +193,7 @@ function drawItemLive(){
  const {id,n}=route,key=sysTable(id).key,r=curRow(),u=sysTable(id).unit,b=$('[data-next]'),last=nextItem(id)-1;
  $('#itemNotes').innerHTML=rowNotes(key,r).map(x=>`<div class="rn${x.warn?' warn':''}">${esc(x.t)}</div>`).join('');
  b.textContent=n<last?`Next: ${u} ${n+1}`:n===last?`Add ${u.toLowerCase()} ${n+1}`:'Done';
- $('.nums [aria-current]').classList.toggle('d',rowUsed(r)&&!itemMissing(r).length);
+ $('.nums [aria-current]').classList.toggle('d',rowUsed(r)&&!itemMissing(r,id).length);
 }
 
 /* ---- finish: what is missing, and the deal check ---- */
@@ -213,7 +215,7 @@ let pdfFull=false;
 function previewPage(){
  return {title:'PDF preview',sub:companyName(),back:'home',
   body:`<div class="seg" role="group" aria-label="Which copy">${[[0,'Customer copy'],[1,'Internal copy']].map(([v,l])=>`<button type="button" class="s-b" data-pdffull="${v}" aria-pressed="${pdfFull===!!v}">${l}</button>`).join('')}</div>
-   <p class="note" style="margin-top:8px">${pdfFull?'This copy has every answer, also budget, competitors and deal notes. Do not send it to the customer.':'This copy leaves out budget, competitors, deal notes and the deal check. Read it before you send it.'}</p>
+   <p class="note" style="margin-top:8px">${pdfFull?'This copy has every answer, also budget, competitors and deal notes. Do not send it to the customer.':'This copy leaves out budget, competitors, camera notes, deal notes and the deal check. Read it before you send it.'}</p>
    <div class="sheet" id="sheet" aria-busy="true"><p class="note">Loading…</p></div>
    <div class="grid2"><button type="button" class="btn btn-ghost btn-sm" data-print>Print</button><button type="button" class="btn btn-ghost btn-sm" data-copysum>Copy as text</button></div>`,
   foot:`<button type="button" class="btn btn-ghost" data-pdf="save">Download</button><button type="button" class="btn btn-primary" data-pdf="share">Share or email</button>`,
@@ -250,7 +252,8 @@ function refreshLive(){
 }
 function pfqRank(){
  const sc={ee:0,ac:0,hw:0,hy:0};let n=0;
- PFQ.forEach(q=>{const a=q.a.find(x=>x[0]===walkState.fields['cctv_'+q.k]);if(!a)return;n++;for(const p in a[1])sc[p]+=a[1][p];});
+ /* With more than one answer to a question, each platform gets its best score, so ticks do not add up. */
+ PFQ.forEach(q=>{const a=pfqAnswers(walkState,q);if(!a.length)return;n++;for(const p in sc)sc[p]+=Math.max(...a.map(x=>x[1][p]||0));});
  const rank=PFQ_PLATS.map(([k,l])=>({l,v:sc[k]})).sort((a,b)=>b.v-a.v);return {n,rank,tie:rank[0].v===rank[1].v};
 }
 function pfqHTML(){
@@ -268,7 +271,7 @@ function suggestFrom(inp){
   const all=walkState.pd[inp.dataset.pd]||[],c={};all.forEach(x=>c[x.plat]=(c[x.plat]||0)+1);
   const r=Object.entries(c).sort((a,b)=>b[1]-a[1]);
   if(r[0]&&r[0][1]>=3&&(!r[1]||r[1][1]<r[0][1]))suggest(inp.dataset.pd,r[0][0]);
- }else if(/^cctv_q_/.test(inp.dataset.fk||'')){const {n,rank,tie}=pfqRank();if(n>=5&&!tie)suggest('cctv',rank[0].l);}
+ }else if(PFQ.some(q=>'cctv_'+q.k===inp.dataset.fk)){const {n,rank,tie}=pfqRank();if(n>=5&&!tie)suggest('cctv',rank[0].l);}
 }
 
 /* =============== DRAFT: SAVED ON EVERY CHANGE =============== */
@@ -285,7 +288,7 @@ function saveDraft(){
 function loadDraft(){try{return JSON.parse(lsGet(DRAFTKEY)||'null');}catch(e){return null;}}
 function setWalk(w,sys,editId){
  walkState=cleanWalk(w);selectedSystems=Object.keys(SCHEMA).filter(k=>(sys||[]).includes(k));
- editingWalkId=editId||null;addOpen=moreOpen=false;prefill();
+ editingWalkId=editId||null;addOpen=moreOpen=false;pinFrom=1;pinType='';prefill();
 }
 function prefill(){
  if(editingWalkId)return;const F=walkState.fields;
@@ -460,11 +463,15 @@ function dictate(btn){
 /* =============== FLOOR PLANS =============== */
 const plansOf=sys=>walkState.plans[sys]=walkState.plans[sys]||[];
 const planUnit=sys=>{const t=sysTable(sys);return t?t.unit:'Device';};
-const pinLabel=(sys,n)=>{const t=sysTable(sys),r=t&&(walkState.tables[t.key]||[])[n-1];return r&&r.loc||'';};
-function nextPin(sys){const u=new Set(plansOf(sys).flatMap(p=>p.pins.map(q=>q.n)));let n=1;while(u.has(n))n++;return n;}
+const pinLabel=(sys,n)=>{const t=sysTable(sys),r=t&&(walkState.tables[t.key]||[])[n-1];return r&&itemName(r)||'';};
+/* After a pin with a typed number, count on from that number. */
+let pinFrom=1,pinType='';
+function nextPin(sys){const u=new Set(plansOf(sys).flatMap(p=>p.pins.map(q=>q.n)));for(let n=pinFrom;n<=MAXPIN;n++)if(!u.has(n))return n;let n=1;while(u.has(n))n++;return n;}
+const CAMTYPES=SCHEMA.cctv.sections.find(s=>s.table).table.cols.find(c=>c.k==='type').o;
+const typeOf=(sys,n)=>sys==='cctv'?(rowsOf('cctv_cameras')[n-1]||{}).type||'':'';
 const pinText=(sys,n)=>`${planUnit(sys)} ${n}${pinLabel(sys,n)?': '+pinLabel(sys,n):''}`;
 const planSectionHTML=id=>`<div data-planlist="${id}"></div><div class="plan-add">${fileBtn('file','Add image or PDF',`data-planfile="${id}"`,'image/*,application/pdf')}${fileBtn('camera','Take photo',`data-planfile="${id}" capture="environment"`)}</div>
- <p class="hint">Tap the plan to drop a pin. Drag a pin to move it. Pin numbers match your ${planUnit(id).toLowerCase()} numbers.</p>`;
+ <p class="hint">Tap the plan to drop a pin. Drag a pin to move it. Tap a pin to change it. Pin numbers match your ${planUnit(id).toLowerCase()} numbers.</p>`;
 async function refreshPlans(sys){
  const box=$(`[data-planlist="${sys}"]`);if(!box)return;
  const plans=plansOf(sys),urls=await Promise.all(plans.map(p=>PhotoStore.getURL(p.photo))),next=nextPin(sys);
@@ -472,9 +479,11 @@ async function refreshPlans(sys){
  box.innerHTML=plans.map((p,i)=>{
   const pins=p.pins.slice().sort((a,b)=>a.n-b.n);
   return `<div class="plan-card" data-psys="${sys}" data-planid="${esc(p.id)}"><div class="plan-head"><input type="text" data-planname aria-label="Plan name" value="${esc(p.name)}" placeholder="Plan name, such as Floor 1"><button type="button" class="plan-x" data-plandel aria-label="Remove plan">${svg('trash')}</button></div>
-   <div class="plan-tools"><label class="pt-l">Next pin <input type="number" class="plan-next" data-plannext min="1" max="${MAXPIN}" inputmode="numeric" value="${next}"></label><span class="pt-lab" data-ptlab>${esc(pinText(sys,next))}</span><button type="button" data-planzoom="-1" aria-label="Zoom out">−</button><button type="button" data-planzoom="1" aria-label="Zoom in">+</button></div>
-   ${urls[i]?`<div class="plan-scroll"><div class="plan-stage" style="width:${p.zoom*100}%"><img src="${esc(urls[i])}" alt="Floor plan ${esc(p.name)}" draggable="false">${pins.map(q=>`<div class="pin" data-pin="${q.n}" style="left:${q.x*100}%;top:${q.y*100}%">${q.n}</div>`).join('')}</div></div>`:'<div class="plan-scroll"><p class="note">This plan image is not on this phone.</p></div>'}
-   <div class="plan-pins">${pins.map(q=>`<span class="pinchip"><b>${q.n}</b>${esc(pinLabel(sys,q.n))}<button type="button" data-pindel="${q.n}" aria-label="Remove pin ${q.n}">×</button></span>`).join('')||'<span class="hint">No pins yet.</span>'}</div></div>`;}).join('');
+   <div class="plan-tools"><label class="pt-l">Next pin <input type="text" class="plan-next" data-plannext inputmode="numeric" autocomplete="off" value="${next}"></label>${sys==='cctv'?`<select class="plan-type" data-plantype aria-label="Camera type of the next pin">${options(CAMTYPES,'Camera type')}</select>`:`<span class="pt-lab" data-ptlab>${esc(pinText(sys,next))}</span>`}</div>
+   ${urls[i]?`<div class="plan-scroll"><div class="plan-stage" style="width:${p.zoom*100}%"><img src="${esc(urls[i])}" alt="Floor plan ${esc(p.name)}" draggable="false">${pins.map(q=>`<div class="pin" data-pin="${q.n}" style="left:${q.x*100}%;top:${q.y*100}%">${q.n}${typeOf(sys,q.n)?`<i>${esc(typeOf(sys,q.n))}</i>`:''}</div>`).join('')}</div></div>`:'<div class="plan-scroll"><p class="note">This plan image is not on this phone.</p></div>'}
+   <div class="plan-tools plan-zoom"><span>Zoom the plan</span><button type="button" data-planzoom="-1" aria-label="Zoom out">−</button><button type="button" data-planzoom="1" aria-label="Zoom in">+</button></div>
+   <div class="plan-pins">${pins.map(q=>`<span class="pinchip"><button type="button" class="pc" data-pinopen="${q.n}"><b>${q.n}</b> ${esc(pinLabel(sys,q.n))}</button><button type="button" data-pindel="${q.n}" aria-label="Remove pin ${q.n}">×</button></span>`).join('')||'<span class="hint">No pins yet.</span>'}</div></div>`;}).join('');
+ $$('[data-plantype]',box).forEach(s=>setVal(s,typeOf(sys,next)||pinType));
  $$('.plan-card',box).forEach(c=>{const k=keep[c.dataset.planid],s=$('.plan-scroll',c);if(k){s.scrollLeft=k[0];s.scrollTop=k[1];}});
 }
 async function pdfPage(file){
@@ -505,20 +514,36 @@ function planOf(el){const c=el.closest('.plan-card');if(!c)return null;const sys
 const pinPos=(e,img)=>{const r=img.getBoundingClientRect(),f=v=>+Math.min(1,Math.max(0,v)).toFixed(4);return [f((e.clientX-r.left)/r.width),f((e.clientY-r.top)/r.height)];};
 function placePin(e,stage){
  const x=planOf(stage);if(!x)return;const [px,py]=pinPos(e,$('img',stage)),raw=parseInt($('[data-plannext]',x.c).value);
- const n=raw>=1&&raw<=MAXPIN?raw:nextPin(x.sys);
- plansOf(x.sys).forEach(p=>{p.pins=p.pins.filter(q=>q.n!==n);});x.pl.pins.push({n,x:px,y:py});
- const t=sysTable(x.sys);if(t&&(walkState.tables[t.key]||[]).length<n){const l=rowsOf(t.key);while(l.length<n)l.push({});}
- drawItems();
- changed();refreshPlans(x.sys);
+ const n=raw>=1&&raw<=MAXPIN?raw:nextPin(x.sys),sel=$('[data-plantype]',x.c);
+ plansOf(x.sys).forEach(p=>{p.pins=p.pins.filter(q=>q.n!==n);});x.pl.pins.push({n,x:px,y:py});pinFrom=n;
+ if(sel){pinType=sel.value;if(sel.value)rowAt(x.sys,n).type=sel.value;}
+ redrawPins(x.sys);
 }
+function rowAt(sys,n){const l=rowsOf(sysTable(sys).key);while(l.length<n)l.push({});return l[n-1];}
+function redrawPins(sys){refreshPlans(sys);drawItems();changed();}
+/* A camera that holds nothing but the type from its pin goes away with the pin. */
+function removePin(x,n){
+ x.pl.pins=x.pl.pins.filter(q=>q.n!==n);const r=sysTable(x.sys)&&rowsOf(sysTable(x.sys).key)[n-1];
+ if(r&&Object.keys(r).every(k=>k==='type'||!r[k]))delete r.type;
+ redrawPins(x.sys);
+}
+/* A tap on a pin: change its camera type, open the camera, or remove the pin. */
+function pinDialog(x,n){
+ const u=planUnit(x.sys),t=sysTable(x.sys),now=typeOf(x.sys,n);
+ openDialog(pinText(x.sys,n),x.sys==='cctv'?`<div class="field"><label for="pinType">Camera type</label><select id="pinType">${options(CAMTYPES,'Select')}</select></div>`:'',
+  [...(t?[[`Open ${u.toLowerCase()} ${n}`,()=>go(`i/${x.sys}/${n}`)]]:[]),['Remove pin',()=>removePin(x,n),'btn-danger'],['Close',null,'btn-ghost']]);
+ const s=$('#pinType');if(s){setVal(s,now);s.onchange=()=>{const r=rowAt(x.sys,n);if(s.value)r.type=s.value;else delete r.type;redrawPins(x.sys);};}
+}
+let pinMoved=false;
 document.addEventListener('pointerdown',e=>{
  const pin=e.target.closest('.pin');if(!pin)return;const x=planOf(pin),img=$('img',pin.parentElement);if(!x)return;
- e.preventDefault();pin.setPointerCapture(e.pointerId);let xy=null;const ac=new AbortController(),o={signal:ac.signal};
- pin.addEventListener('pointermove',ev=>{xy=pinPos(ev,img);pin.style.left=xy[0]*100+'%';pin.style.top=xy[1]*100+'%';},o);
+ e.preventDefault();pin.setPointerCapture(e.pointerId);let xy=null;const ac=new AbortController(),o={signal:ac.signal};pinMoved=false;
+ pin.addEventListener('pointermove',ev=>{
+  if(!xy&&Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<6)return;
+  pinMoved=true;xy=pinPos(ev,img);pin.style.left=xy[0]*100+'%';pin.style.top=xy[1]*100+'%';},o);
  const up=()=>{ac.abort();const q=xy&&x.pl.pins.find(p=>p.n===+pin.dataset.pin);if(q){[q.x,q.y]=xy;changed();}};
  pin.addEventListener('pointerup',up,o);pin.addEventListener('pointercancel',up,o);
 });
-
 /* =============== EVENTS =============== */
 const applyOutdoor=on=>{document.body.classList.toggle('outdoor',on);const b=$('#outdoorBtn');if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);}};
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copied');}catch(e){openDialog('Copy this text',`<textarea class="copybox" readonly aria-label="Text to copy">${esc(t)}</textarea>`,[['Close',null,'btn-ghost']]);$('.copybox').select();}}
@@ -545,9 +570,11 @@ const CLICKS={
  '[data-viewrow]':()=>{const r=curRow(),id=r._photo;
   viewPhoto(id,async()=>{delete r._photo;drawItemPhoto();drawItemLive();changed();saveDraft();await releasePhotos([id],walkState);});},
  '[data-plandel]':async b=>{const x=planOf(b);if(!x||!confirm('Remove this floor plan and its pins?'))return;walkState.plans[x.sys]=plansOf(x.sys).filter(p=>p!==x.pl);refreshPlans(x.sys);drawItems();changed();saveDraft();await releasePhotos([x.pl.photo],walkState);},
- '[data-pindel]':b=>{const x=planOf(b);if(!x)return;x.pl.pins=x.pl.pins.filter(q=>q.n!==+b.dataset.pindel);refreshPlans(x.sys);drawItems();changed();},
+ '[data-pindel]':b=>{const x=planOf(b);if(x)removePin(x,+b.dataset.pindel);},
  '[data-planzoom]':b=>{const x=planOf(b);if(!x)return;x.pl.zoom=Math.min(4,Math.max(1,x.pl.zoom+b.dataset.planzoom*0.5));refreshPlans(x.sys);changed();},
- '.plan-stage':(b,e)=>{if(!e.target.closest('.pin'))placePin(e,b);},
+ '[data-pinopen]':b=>{const x=planOf(b);if(x)pinDialog(x,+b.dataset.pinopen);},
+ '.pin':b=>{const x=planOf(b);if(x&&!pinMoved)pinDialog(x,+b.dataset.pin);},
+ '.plan-stage':(b,e)=>placePin(e,b),
  '[data-mic]':dictate,
  '#outdoorBtn':()=>{const on=!document.body.classList.contains('outdoor');applyOutdoor(on);lsSet(OUTKEY,on?'1':'0');},
  '[data-pdffull]':b=>{pdfFull=b.dataset.pdffull==='1';render();},
@@ -576,10 +603,14 @@ document.addEventListener('click',e=>{for(const [sel,fn] of Object.entries(CLICK
 function onEdit(e){
  const t=e.target,ds=t.dataset;
  if(ds.planname!=null){const x=planOf(t);if(x){x.pl.name=t.value;changed();}return;}
- if(ds.plannext!=null){const x=planOf(t);if(x)$('[data-ptlab]',x.c).textContent=pinText(x.sys,Math.max(1,parseInt(t.value)||1));return;}
+ if(ds.plannext!=null){
+  const x=planOf(t),n=Math.max(1,parseInt(t.value)||1);if(!x)return;
+  const lab=$('[data-ptlab]',x.c),sel=$('[data-plantype]',x.c);if(lab)lab.textContent=pinText(x.sys,n);if(sel)setVal(sel,typeOf(x.sys,n)||pinType);return;
+ }
+ if(ds.plantype!=null){pinType=t.value;return;}
  if(t.id==='walkSearch'){walkQ=t.value;renderWalkList();return;}
  if(!(ds.fk||ds.pd||ds.col)||!t.closest('#screen'))return;
- readInput(t);changed();
+ readInput(t);if(ds.num!=null&&e.type==='change')t.value=num(t.value);changed();
  if(ds.col)drawItemLive();
  if(ds.fk==='pv_company'&&route.page==='home')$('#hdTitle span').textContent=companyName();
  if(e.type==='change')suggestFrom(t);

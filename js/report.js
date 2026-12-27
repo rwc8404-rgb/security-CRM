@@ -26,9 +26,18 @@ function sysCount(d,id){
  return n.size;
 }
 const firstWord=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,' ').trim().split(' ')[0];
+/* The answer of a platform-fit question: its text and its points. Older walks hold a range as text. */
+function pfqAnswers(d,q){
+ const v=G(d,'cctv_'+q.k);if(!v.length)return [];
+ return q.a.filter(a=>[].concat(v).includes(a[0])).concat(q.num&&parseFloat(v)>0&&!q.a.some(a=>a[0]===v)?[q.a.find(a=>parseFloat(v)<=a[2])]:[]);
+}
+function pfqReasons(d){
+ const p=PFQ_PLATS.find(x=>x[1]===G(d,'cctv_platform'));if(!p)return [];
+ return PFQ.flatMap(q=>pfqAnswers(d,q).filter(a=>a[1][p[0]]>0&&a[0]!=='No').map(a=>q.num?`${G(d,'cctv_'+q.k)} ${q.num}`:q.why||a[0]));
+}
 function platReason(d,id){
  const pw=firstWord(G(d,id+'_platform')),list=d.pd[id]||[],m=list.filter(x=>firstWord(x.plat)===pw);
- return (pw?m:list).map(x=>x.crit);
+ return (pw?m:list).map(x=>x.crit).concat(id==='cctv'?pfqReasons(d):[]);
 }
 /* Pixels per foot = horizontal pixels / scene width. 20 detect, 40 recognize, 60 identify. */
 const RESPX={'4MP':2560,'8MP':3840,'12MP':4000},DRIPPF={Detect:20,Recognize:40,Identify:60,'License plate':50};
@@ -94,12 +103,13 @@ function itemList(d,id){
  for(let i=0;i<Math.max(rows.length,...pinned);i++)if(rowUsed(rows[i])||pinned.has(i+1))out.push({n:i+1,r:rows[i]||{}});
  return out;
 }
-const itemMissing=r=>[!r.loc&&'no location',!r._photo&&'no photo'].filter(Boolean);
+const itemMissing=(r,id)=>[!r.loc&&'no location',id==='cctv'&&!r.type&&'no camera type',!r._photo&&'no photo'].filter(Boolean);
+const itemName=r=>[r.loc,r.type].filter(Boolean).join(', ');
 function sysGaps(d,id){
  const t=sysTable(id),name=SCHEMA[id].name,out=[];
  if(t){
   const list=itemList(d,id),u=t.unit;if(!list.length)out.push({t:`${name}: no ${u.toLowerCase()}s added`,to:'s/'+id});
-  list.forEach(x=>{const m=itemMissing(x.r);if(m.length)out.push({t:`${u} ${x.n}: ${m.join(', ')}`,to:`i/${id}/${x.n}`});});
+  list.forEach(x=>{const m=itemMissing(x.r,id);if(m.length)out.push({t:`${u} ${x.n}: ${m.join(', ')}`,to:`i/${id}/${x.n}`});});
  }else if(!sysCount(d,id))out.push({t:`${name}: no ${SCHEMA[id].count.unit} counted`,to:'s/'+id});
  if(!G(d,id+'_platform'))out.push({t:`${name}: no platform picked`,to:'s/'+id});
  return out;
@@ -141,23 +151,24 @@ function reportModel(d0,sys,full){
    const all=d.tables[tbl.key]||[],pinned=new Set(((d.plans||{})[id]||[]).flatMap(p=>(p.pins||[]).map(q=>q.n)));
    for(let i=0;i<Math.max(all.length,...pinned,0);i++){
     const r=all[i]||{};if(!rowUsed(r)&&!pinned.has(i+1))continue;
-    rows.push({n:i+1,loc:r.loc||'(no location)',spec:tbl.cols.filter(c=>c.k!=='loc'&&r[c.k]).map(c=>c.l.replace(/\?$/,'')+': '+r[c.k]),notes:full?rowNotes(tbl.key,r).map(x=>x.t):[],photo:r._photo});
+    rows.push({n:i+1,loc:r.loc||'(no location)',spec:tbl.cols.filter(c=>c.k!=='loc'&&r[c.k]&&(full||id!=='cctv'||c.k==='type')).map(c=>c.l.replace(/\?$/,'')+': '+r[c.k]),notes:full?rowNotes(tbl.key,r).map(x=>x.t):[],photo:r._photo});
    }
   }
-  const top=['_platform','_projtype','_timeline','_budget'].map(x=>id+x);
+  const top=['_platform','_projtype'].map(x=>id+x);
   const details=sy.sections.filter(s=>s.f||s.pfq&&full).filter(shared).map(s=>({t:s.t.replace(/^[A-Z]\d? · /,''),
    rows:s.pfq?answered(pfqFields(),d):answered(s.f,d,full?top:[...top,'cctv_wontwork'])})).filter(s=>s.rows.length);
   const st=full&&id==='cctv'?storageEstimate(d):'';if(st)details.push({t:'Storage',rows:[['Estimate',st]]});
   return {id,name:sy.name,unit:tbl&&tbl.unit,plat:G(d,id+'_platform')||(full?'Not picked yet':''),reason:platReason(d,id).join('; '),
-   kv:[['Count',countText(d,id)],['Project type',G(d,id+'_projtype')||'—'],['Timeline',G(d,id+'_timeline')||'—'],...(full?[['Budget',G(d,id+'_budget')||'—']]:[])],
-   details,rows,plans:((d.plans||{})[id]||[]).map(p=>({...p,legend:(p.pins||[]).slice().sort((a,b)=>a.n-b.n).map(q=>{const r=tbl&&(d.tables[tbl.key]||[])[q.n-1];return q.n+(r&&r.loc?' '+r.loc:'');}).join('  ·  ')}))};
+   kv:[['Count',countText(d,id)],['Project type',G(d,id+'_projtype')||'—']],
+   details,rows,plans:((d.plans||{})[id]||[]).map(p=>({...p,legend:(p.pins||[]).slice().sort((a,b)=>a.n-b.n).map(q=>{const r=tbl&&(d.tables[tbl.key]||[])[q.n-1];return {n:q.n,t:r&&itemName(r)};}).map(x=>x.n+(x.t?' '+x.t:'')).join('  ·  '),pins:(p.pins||[]).map(q=>({...q,type:id==='cctv'&&((d.tables[tbl.key]||[])[q.n-1]||{}).type||''}))}))};
  });
+ if(full){const old=Object.entries(RETIRED).filter(([k])=>has(d,k)).map(([k,m])=>[m.l||k,showVal({},d.fields[k])]);if(old.length)intel.push({t:'Answers to questions that were removed',rows:old});}
  const known=l=>l.filter(r=>r[1]!=='—');
  systems.forEach(s=>{s.kv=known(s.kv);});
  return {company:G(d,'pv_company')||'Unnamed account',sysNames:sys.map(id=>SCHEMA[id].name),head:known(head),intel,systems,score:medScore(R),
   open:full?[...walkGaps(d,sys).map(g=>g.t),...R.filter(r=>!r.ok).map(r=>r.el)]:[],photos:(d.photos||{}).site_photos||[]};
 }
-const pfqFields=()=>PFQ.map(q=>({k:'cctv_'+q.k,l:q.l,t:'radio',o:q.a.map(x=>x[0])}));
+const pfqFields=()=>PFQ.map(q=>({k:'cctv_'+q.k,l:q.l,t:q.num?'num':q.multi?'multi':'radio',o:q.a.map(x=>x[0])}));
 const BRAND='Eastern NC Security Solutions',TAGLINE='compliant, secure, and stress-free, all under one roof';
 
 /* ---- printed page ---- */
@@ -191,10 +202,11 @@ async function planComposite(pl){
  const im=new Image();im.src=url;try{await im.decode();}catch(e){return '';}
  const cv=document.createElement('canvas');cv.width=im.naturalWidth;cv.height=im.naturalHeight;
  const c=cv.getContext('2d');c.drawImage(im,0,0);
- const R=Math.max(14,Math.round(Math.max(cv.width,cv.height)*0.014));c.textAlign='center';c.textBaseline='middle';
+ const R=Math.max(14,Math.round(Math.max(cv.width,cv.height)*0.02));c.textAlign='center';c.textBaseline='middle';
  (pl.pins||[]).forEach(p=>{const x=p.x*cv.width,y=p.y*cv.height;
   c.beginPath();c.arc(x,y,R,0,Math.PI*2);c.fillStyle='#F2921D';c.fill();c.lineWidth=Math.max(2,R*0.14);c.strokeStyle='#182632';c.stroke();
-  c.fillStyle='#182632';c.font='700 '+Math.round(R*(String(p.n).length>2?0.9:1.15))+'px Arial';c.fillText(String(p.n),x,y+1);});
+  c.fillStyle='#182632';c.font='700 '+Math.round(R*(String(p.n).length>2?0.9:1.15))+'px Arial';c.fillText(String(p.n),x,y+1);
+  if(p.type){c.font='700 '+Math.round(R*0.95)+'px Arial';const w=c.measureText(p.type).width+R*0.7,h=R*1.35,ty=y+R*1.2;c.fillRect(x-w/2,ty,w,h);c.fillStyle='#fff';c.fillText(p.type,x,ty+h/2+1);}});
  return cv.toDataURL('image/jpeg',0.85);
 }
 
