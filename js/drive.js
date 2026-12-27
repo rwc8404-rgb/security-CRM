@@ -123,7 +123,7 @@ async function syncOne(id){
  const jobs=[],taken=new Set();
  const add=(name,pid)=>{let n=name,i=2;while(taken.has(n))n=`${name} (${i++})`;taken.add(n);jobs.push([n+'.jpg',pid]);return n;};
  (d.photos.site_photos||[]).forEach((p,i)=>add('Site photo '+(i+1),p));
- w.sys.forEach(sys=>{const t=sysTable(sys);if(t)(d.tables[t.key]||[]).forEach((r,i)=>{if(r._photo)add(t.unit+' '+(i+1),r._photo);});});
+ w.sys.forEach(sys=>{const t=sysTable(sys);if(t)(d.tables[t.key]||[]).forEach((r,i)=>{rowPhotos(r).forEach(p=>add((t.opt?driveSafe(SCHEMA[sys].name)+' - ':'')+t.unit+' '+(i+1),p));});});
  for(const [sys,list] of Object.entries(d.plans||{}))for(const pl of list){
   const base=add(driveSafe('Plan - '+SCHEMA[sys].name+' - '+(pl.name||'plan')),pl.photo);
   if(pl.pins.length){const u=await planComposite(pl);if(u)await gdUpsert(folder,base+' (pins).jpg','image/jpeg',dataURLToBlob(u));}

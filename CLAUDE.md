@@ -11,7 +11,8 @@ Do not change these without asking the owner.
 - Do not change the file name `Field_Console_Drive.html` or the repo name. Reps have that link. `index.html` only sends the short address to it.
 - Sections: fire alarm, CCTV, access control, intrusion.
 - Walk screen: **one item at a time**. The first screen lists what is done and what is missing. Each camera or door has its own screen, with its photo at the top.
-- Each camera and door gets a photo.
+- Each camera and door gets a photo. Each camera, door, and fire or intrusion device can hold more than one.
+- Fire alarm and intrusion have a list of device locations.
 - A "Ready to quote?" check shows the gaps.
 - A PDF that the rep can email or download.
 - Each rep sees only their own walks.
@@ -30,6 +31,7 @@ Do not change these without asking the owner.
 - The PDF has two copies. The customer copy leaves out budget, competitors, deal notes and the deal check. The internal copy has every answer.
 - In the customer copy, each camera has its number, location, type and photo only.
 - `RETIRED` in `js/schema.js` lists the removed questions. Their old answers move to the question that replaced them, or show in the internal copy.
+- Fire and intrusion devices are optional for "Ready to quote". A device that the rep adds needs a location, not a photo. The limit is 20 photos for each item.
 - A walk without a sign-in stays on the phone only, and anyone who uses that phone can see it.
 
 ## Code

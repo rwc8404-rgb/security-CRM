@@ -133,7 +133,8 @@ function cleanWalk(w){
  for(const [k,v] of Object.entries(isObj(w.pd)?w.pd:{}))if(Array.isArray(v))
   o.pd[k]=v.filter(isObj).map(x=>({plat:x.plat==='S2 (On-Prem)'?'LenelS2':String(x.plat),crit:String(x.crit)}));
  for(const [k,v] of Object.entries(isObj(w.tables)?w.tables:{}))if(Array.isArray(v))o.tables[k]=v.map(r=>{
-  const c={};for(const [ck,cv] of Object.entries(isObj(r)?r:{})){if(ck==='_photo'){if(photoOK(cv))c._photo=cv;}else if(cv!=null&&typeof cv!=='object')c[ck]=String(cv);}
+  const c={};for(const [ck,cv] of Object.entries(isObj(r)?r:{})){if(ck==='_photo'){if(photoOK(cv))c._photo=cv;}
+   else if(ck==='_more'){const l=(Array.isArray(cv)?cv:[]).filter(photoOK);if(l.length)c._more=l;}else if(cv!=null&&typeof cv!=='object')c[ck]=String(cv);}
   return c;});
  for(const [k,v] of Object.entries(isObj(w.photos)?w.photos:{}))if(Array.isArray(v))o.photos[k]=v.filter(photoOK);
  for(const [k,v] of Object.entries(isObj(w.plans)?w.plans:{}))if(SCHEMA[k]&&Array.isArray(v))
@@ -169,10 +170,16 @@ function cleanWalkRecord(w){
  if(isObj(w.drive)){o.drive={up:isObj(w.drive.up)?w.drive.up:{}};if(idOK(w.drive.folderId))o.drive.folderId=w.drive.folderId;if(+w.drive.syncedAt)o.drive.syncedAt=+w.drive.syncedAt;}
  return o;
 }
+/* Photos of one camera, door or device. _photo holds the first and _more the others, so older walks still open. */
+const rowPhotos=r=>r?[r._photo,...(r._more||[])].filter(Boolean):[];
+function setRowPhotos(r,ids){
+ if(ids[0])r._photo=ids[0];else delete r._photo;
+ if(ids.length>1)r._more=ids.slice(1);else delete r._more;
+}
 function walkPhotoIds(k){
  const ids=[];k=k||{};
  Object.values(k.photos||{}).forEach(a=>(a||[]).forEach(x=>ids.push(x)));
- Object.values(k.tables||{}).forEach(rows=>(rows||[]).forEach(r=>{if(r&&r._photo)ids.push(r._photo);}));
+ Object.values(k.tables||{}).forEach(rows=>(rows||[]).forEach(r=>ids.push(...rowPhotos(r))));
  Object.values(k.plans||{}).forEach(a=>(a||[]).forEach(p=>{if(p&&p.photo)ids.push(p.photo);}));
  return ids;
 }

@@ -98,6 +98,19 @@ test('a pin takes a typed number and a camera type, and a tap changes the type',
  await page.locator('[data-pindel="6"]').click();await expect(page.locator('.pin')).toHaveCount(1);await expect(page.locator('#itemList')).not.toContainText('Camera 6');
 });
 
+test('a camera, a door and a fire or intrusion device can each hold more than one photo',async({page},info)=>{
+ await start(page);await walk(page,'Test Co','cctv','access','fire','burglar');const add=async(...c)=>page.locator('[data-photo="row"]').last().setInputFiles(await Promise.all(c.map(x=>jpg(page,x)))),shots=page.locator('#itemPhoto img');
+ for(const [id,u,n] of[['cctv','Camera',6],['access','Door',3],['fire','Device',2],['burglar','Device',2]]){
+  await to(page,'s/'+id);await page.locator('#itemList .btn').click();await loc(page).fill('Spot '+id);await add('#c33');await expect(shots).toHaveCount(1);await add(...['#3c3','#33c','#cc3','#3cc','#c3c'].slice(0,n-1));await expect(shots).toHaveCount(n);
+  if(id==='fire')await pick(page,'Pull station').click();await back(page);await expect(page.locator('#itemList')).toContainText(`${u} 1: Spot ${id}`);await expect(page.locator('#itemList')).toContainText(n+' photos');
+  if(id==='fire'){await plan(page);await expect(page.locator('[data-plantype]')).toHaveValue('Pull station');await page.locator('.plan-stage').click({position:{x:100,y:80}});await expect(page.locator('.pin')).toHaveText('1Pull station');}
+  await to(page,'home');}
+ await to(page,'s/cctv');await to(page,'i/cctv/1');const ids=await page.evaluate(()=>rowPhotos(walkState.tables.cctv_cameras[0]));await page.locator('[data-viewrow]').first().click();await page.getByRole('button',{name:'Remove photo'}).click();await expect(shots).toHaveCount(5);
+ expect(await page.evaluate(()=>rowPhotos(walkState.tables.cctv_cameras[0]))).toEqual(ids.slice(1));await expect.poll(()=>blobs(page)).not.toContain(ids[0]);
+ await back(page);await to(page,'home');await save(page);await page.reload();await to(page,'walks');await page.click('[data-walkopen]');await to(page,'preview');const sheet=page.locator('#sheet');await expect(sheet.locator('.ps-pics img')).toHaveCount(12);for(const x of['Spot fire','Pull station','Spot burglar'])await expect(sheet).toContainText(x);
+ const [d]=await Promise.all([page.waitForEvent('download'),page.click('[data-pdf="save"]')]);const f=info.outputPath('many.pdf');await d.saveAs(f);expect((await readFile(f)).toString('latin1').match(/\/Subtype \/Image/g)).toHaveLength(7);/* 6 colors and the plan: equal photos are stored once */
+});
+
 test('answers of removed questions move, and none is lost',async({page})=>{
  await start(page,{[KEY]:{walks:[{id:'o',created:1.79e12,updated:1.79e12,company:'Old',sys:['cctv','fire'],gaps:0,walk:{fields:{pv_company:'Old',cctv_budget:'$8K',fire_budget:'$5K',cctv_timeline:'Spring',cctv_dmpresent:true,pv_signer:'Owner name',fire_exist:true,cctv_lines:['Turret'],cctv_q_view:'__first__'},pd:{},tables:{cctv_cameras:[{loc:'Lobby',lens:'2.8-12 mm'}]},photos:{},plans:{}}}]}});
  await to(page,'walks');await page.click('[data-walkopen]');const f=await page.evaluate(()=>walkState.fields);

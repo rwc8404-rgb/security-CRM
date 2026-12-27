@@ -62,6 +62,11 @@ const SCHEMA={
  fire:{name:'Fire Alarm',icon:'fire',plats:['Edwards EST','Fire-Lite by Honeywell','Other'],
   count:{type:'sum',keys:['fire_nSmoke','fire_nHeat','fire_nDuct','fire_nPull','fire_nHS'],unit:'devices'},
   sections:[
+   {t:'Device locations',table:{key:'fire_devices',unit:'Device',opt:1,cols:[
+    {k:'loc',l:'Location / Area',t:'text',wide:1},
+    {k:'type',l:'Device type',t:'sel',chips:1,o:['Panel','Annunciator','Smoke','Heat','Duct','Pull station','Horn / strobe','Other']},
+    {k:'note',l:'Notes',t:'text',wide:1}
+   ]}},
    {t:'B · Existing System Assessment',f:[
     {k:'fire_type',l:'System type',t:'sel',o:['Addressable','Conventional','Hybrid','Unknown']},
     {k:'fire_panelmfr',l:'Panel Manufacturer',t:'text'},{k:'fire_model',l:'Model #',t:'text'},
@@ -91,7 +96,6 @@ const SCHEMA={
     {k:'fire_heattype',l:'Heat type',t:'multi',o:['Fixed','Rate-of-Rise','Combination']},
     {k:'fire_nDuct',l:'Duct Smoke Detectors — count',t:'num'},
     {k:'fire_nPull',l:'Manual Pull Stations — count',t:'num'},
-    {k:'fire_devloc',l:'Device locations by zone',t:'area',hint:'smoke, heat, duct, pull; note ceiling height'},
     {k:'fire_co',l:'CO detectors required?',t:'toggle'}
    ]},
    {t:'E · Notification Devices',f:[
@@ -99,20 +103,16 @@ const SCHEMA={
     {k:'fire_ada',l:'ADA-compliant wall strobes required?',t:'toggle'},
     {k:'fire_voice',l:'Mass notification / voice evac required?',t:'toggle'},
     {k:'fire_ffphone',l:'Firefighter telephone system required?',t:'toggle'},
-    {k:'fire_annun',l:'Annunciator panel location',t:'text'},
-    {k:'fire_remannun',l:'Remote annunciator locations',t:'text'},
     {k:'fire_outdoor',l:'Outdoor sounder / strobe required?',t:'toggle'}
    ]},
    {t:'F · Monitoring & Compliance',f:[
     {k:'fire_mon',l:'Monitoring required?',t:'toggle'},{k:'fire_ul',l:'UL listing required?',t:'toggle'},
     {k:'fire_monco',l:'Existing monitoring company',t:'text'},
     {k:'fire_contractexp',l:'Monitoring contract expiration',t:'date'},
-    
     {k:'fire_ahj',l:'Local AHJ / fire marshal: name and contact',t:'text'},
     {k:'fire_permit',l:'Permit required?',t:'toggle'},{k:'fire_permitmuni',l:'Permit municipality',t:'text',showIf:'fire_permit'}
    ]},
    {t:'G · Infrastructure & Installation',f:[
-    {k:'fire_panelloc',l:'Proposed panel location',t:'text'},
     {k:'fire_ceiling',l:'Ceiling type',t:'sel',o:['Drop/T-bar','Drywall','Concrete','Open/Exposed','Other']},
     {k:'fire_wirepath',l:'Wire path accessibility',t:'multi',o:['Open ceiling','Finished walls','Conduit available','Mixed']},
     {k:'fire_cellsignal',l:'Cell signal at the panel',t:'sel',o:['Strong','Moderate','Weak','None'],hint:'weak signal needs an external antenna'},
@@ -228,13 +228,17 @@ const SCHEMA={
     {k:'access_ports',l:'Free switch ports and PoE budget',t:'text'},
     {k:'access_firepanel',l:'Fire panel location and who services it',t:'text',hint:'required for any mag lock'},
     {k:'access_ups',l:'Battery backup / UPS required?',t:'toggle'}
-    
    ]},
    {t:'G · Proposal Notes & Next Steps',f:propNotes('access',['Brivo (Cloud)','Alarm.com (Cloud)','LenelS2','Galaxy (On-Prem)','Genetec','Other'])}
   ]},
  burglar:{name:'Burglar / Intrusion',icon:'burglar',plats:['Alarm.com','Other'],
   count:{type:'sum',keys:['burg_zones','burg_motions','burg_contacts','burg_keypads'],unit:'zones/devices'},
   sections:[
+   {t:'Device locations',table:{key:'burg_devices',unit:'Device',opt:1,cols:[
+    {k:'loc',l:'Location / Area',t:'text',wide:1},
+    {k:'type',l:'Device type',t:'sel',chips:1,o:['Panel','Keypad','Motion','Contact','Glass break','Siren','Panic button','Other']},
+    {k:'note',l:'Notes',t:'text',wide:1}
+   ]}},
    {t:'B · Existing System Assessment',f:[
     {k:'burg_panelmfr',l:'Panel Manufacturer',t:'text'},{k:'burg_model',l:'Model #',t:'text'},
     {k:'burg_age',l:'Panel age (approx)',t:'text'},{k:'burg_lastsvc',l:'Last service date',t:'date'},
@@ -247,18 +251,14 @@ const SCHEMA={
    {t:'C · Protection Requirements',f:[
     {k:'burg_extdoors',l:'Total exterior doors',t:'num'},{k:'burg_windows',l:'Total windows',t:'num'},
     {k:'burg_dock',l:'Loading dock / overhead doors',t:'num'},{k:'burg_skylights',l:'Skylights / roof hatches',t:'num'},
-    {k:'burg_glassbreak',l:'Glass break detection needed?',t:'toggle'},{k:'burg_glassloc',l:'Glass break locations',t:'text',showIf:'burg_glassbreak'},
-    {k:'burg_motion',l:'Interior motion detection needed?',t:'toggle'},{k:'burg_motionloc',l:'Motion detector areas',t:'text',showIf:'burg_motion'},
+    {k:'burg_glassbreak',l:'Glass break detection needed?',t:'toggle'},
+    {k:'burg_motion',l:'Interior motion detection needed?',t:'toggle'},
     {k:'burg_motiontype',l:'Motion type',t:'multi',o:['Standard PIR','Dual-tech (PIR+MW)','Pet-immune','Ceiling-mount']},
     {k:'burg_highvalue',l:'High-value protection',t:'multi',o:['Safe / vault','Server / IT closet','Cash drawer / register','Pharmaceutical / controlled','Duress / panic buttons']},
-    {k:'burg_panicloc',l:'Panic button locations',t:'text'},
     {k:'burg_env',l:'Environmental sensors',t:'multi',o:['Water / flood','Freeze / temp','CO detector','Power loss alert']}
    ]},
    {t:'D · System Design & Installation',f:[
-    {k:'burg_panelloc',l:'Proposed panel location',t:'text'},
-    {k:'burg_keypadloc',l:'Keypad locations',t:'text'},
     {k:'burg_keypadtype',l:'Keypad type',t:'sel',o:['Touchscreen','Standard','Remote app']},
-    {k:'burg_sirens',l:'Siren and strobe locations',t:'text',hint:'inside and outside'},
     {k:'burg_wirepath',l:'Wire path accessibility',t:'multi',o:['Open ceiling','Crawl space','Finished walls','Conduit','Mixed']},
     {k:'burg_app',l:'Remote access / app control required?',t:'toggle'},
     {k:'burg_ceiling',l:'Ceiling type',t:'sel',o:['Drop/T-bar','Drywall','Concrete','Open/Exposed']},
@@ -339,6 +339,7 @@ const RETIRED={
  fire_exist:{add:['pv_current','Fire alarm']},burg_exist:{add:['pv_current','Burglar / intrusion']},fire_nfpa:{add:['site_compliance','NFPA 72']},fire_insdriving:{add:['pv_urgency','Insurance requirement']},
  pv_sysage:{l:'System age (approx)'},pv_scope:{l:'Systems to scope'},cctv_lines:{l:'Hanwha camera lines'},cctv_q_ret:{l:'Days of footage'},cctv_compretention:{l:'Compliance retention (days)'},
  cctv_hipaa:{l:'HIPAA / compliance requirements for footage'},cctv_cablereuse:{l:'Existing cable usable'},access_power:{l:'Power available at each door'},access_wiring:{l:'Wiring accessibility'},
+ fire_devloc:{l:'Device locations by zone'},fire_annun:{l:'Annunciator panel location'},fire_remannun:{l:'Remote annunciator locations'},fire_panelloc:{l:'Fire alarm: proposed panel location'},burg_panelloc:{l:'Intrusion: proposed panel location'},burg_keypadloc:{l:'Keypad locations'},burg_sirens:{l:'Siren and strobe locations'},burg_glassloc:{l:'Glass break locations'},burg_motionloc:{l:'Motion detector areas'},burg_panicloc:{l:'Panic button locations'},
  burg_muni:{l:'Municipality / jurisdiction'},burg_chekt:{l:'Chekt video verification'}
 };
 Object.keys(SCHEMA).forEach(p=>['budget','timeline','competing','next'].forEach(x=>{RETIRED[p+'_'+x]={to:'pv_'+x,from:SCHEMA[p].name};}));

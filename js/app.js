@@ -153,13 +153,14 @@ function sectionPage(){
   return `<div class="acc${on?' open':''}" data-acc="${k}"><h2 class="acc-h"><button type="button" class="acc-head" data-acctoggle aria-expanded="${on}"><span class="ttl">${esc(cleanTitle(s.t))}</span><span class="cnt"></span>${svg('chev','chev')}</button></h2><div class="acc-body">${body}</div></div>`;
  }).join('');
  return {title:sy?sy.name:id==='site'?'Site and photos':'Customer',sub:companyName(),back:'home',head:outBtn(),
-  body:`${t?`<h2 class="sub-h">${t.unit}s</h2><div id="itemList"></div>${id==='cctv'?'<div class="note" id="storageEst" hidden></div>':''}<h2 class="sub-h">Whole system</h2>`:''}${acc}
+  body:`${t?`<h2 class="sub-h">${t.unit}s</h2>${t.opt?'<p class="note">Save where a device is, with its photos. One entry can cover an area, such as "Hallway smokes".</p>':''}<div id="itemList"></div>${id==='cctv'?'<div class="note" id="storageEst" hidden></div>':''}<h2 class="sub-h">Whole system</h2>`:''}${acc}
    ${sy?`<button type="button" class="linkbtn" data-dropsys="${id}">Remove ${esc(sy.name)} from this walk</button>`:''}`,
   foot:`<button type="button" class="btn btn-primary" data-goto="home">Done</button>`,after(){if(sy){drawItems();refreshPlans(id);}}};
 }
+const photoCount=r=>{const n=rowPhotos(r).length;return n>1?n+' photos':n?'1 photo':'';};
 function drawItems(){
  const box=$('#itemList');if(!box)return;const id=route.id,t=sysTable(id),d=walkState,list=itemList(d,id);
- box.innerHTML=(list.length?`<div class="list">${list.map(x=>{const m=itemMissing(x.r,id);return `<button type="button" class="hrow" data-goto="i/${id}/${x.n}"><span class="i pic">${x.r._photo?'<img alt="">':svg('camera')}</span><span class="n">${t.unit} ${x.n}${itemName(x.r)?': '+esc(itemName(x.r)):''}<small${m.length?' class="bad"':''}>${m.length?esc(cap(m.join(', '))):'Complete'}</small></span>${m.length?svg('chev','right'):svg('check','okc')}</button>`;}).join('')}</div>`:'')
+ box.innerHTML=(list.length?`<div class="list">${list.map(x=>{const m=itemMissing(x.r,id);return `<button type="button" class="hrow" data-goto="i/${id}/${x.n}"><span class="i pic">${x.r._photo?'<img alt="">':svg('camera')}</span><span class="n">${t.unit} ${x.n}${itemName(x.r)?': '+esc(itemName(x.r)):''}<small${m.length?' class="bad"':''}>${esc([m.length?cap(m.join(', ')):t.opt?'':'Complete',photoCount(x.r)].filter(Boolean).join('. ')||'No photo')}</small></span>${m.length?svg('chev','right'):svg('check','okc')}</button>`;}).join('')}</div>`:'')
   +`<button type="button" class="btn ${list.length?'btn-ghost':'btn-primary'} btn-block" data-goto="i/${id}/${nextItem(id)}">${svg('plus')}${list.length?`Add ${t.unit.toLowerCase()} ${nextItem(id)}`:`Add the first ${t.unit.toLowerCase()}`}</button>`;
  $$('.pic img',box).forEach((im,i)=>setImg(im,list.filter(x=>x.r._photo)[i].r._photo));
 }
@@ -167,7 +168,7 @@ function drawItems(){
 const nextItem=id=>Math.min(MAXPIN,Math.max(0,...itemList(walkState,id).map(x=>x.n))+1);
 
 /* ---- one camera or door ---- */
-const MAINCOLS={cctv_cameras:['loc','type','purpose','dri'],access_doors:['loc','dtype','hw','egress']};
+const MAINCOLS={cctv_cameras:['loc','type','purpose','dri'],access_doors:['loc','dtype','hw','egress'],fire_devices:['loc','type','note'],burg_devices:['loc','type','note']};
 let moreOpen=false;
 function itemPage(){
  const {id,n}=route,t=sysTable(id),r=curRow(),main=MAINCOLS[t.key],more=t.cols.filter(c=>!main.includes(c.k)),last=Math.max(n,nextItem(id)-1),u=t.unit;
@@ -176,17 +177,19 @@ function itemPage(){
  return {title:`${u} ${n} of ${last}`,sub:companyName(),back:'s/'+id,head:outBtn(),
   body:`<div class="nums" role="group" aria-label="${u}s">${nums.map(i=>`<button type="button" data-goitem="${i}"${i===n?' aria-current="true"':''} class="${rows[i-1]&&used.some(x=>x.n===i)&&!itemMissing(rows[i-1],id).length?'d':''}" aria-label="${u} ${i}">${i}</button>`).join('')}<button type="button" data-goitem="${nextItem(id)}" aria-label="Add ${u.toLowerCase()}">+</button></div>
    <div id="itemPhoto"></div>${main.map(k=>f(t.cols.find(c=>c.k===k))).join('')}<div id="itemNotes"></div>
-   <div class="acc${moreOpen?' open':''}" data-acc="more"><h2 class="acc-h"><button type="button" class="acc-head" data-acctoggle aria-expanded="${moreOpen}"><span class="ttl">More questions</span><span class="cnt"></span>${svg('chev','chev')}</button></h2><div class="acc-body">${more.map(f).join('')}</div></div>
+   ${more.length?`<div class="acc${moreOpen?' open':''}" data-acc="more"><h2 class="acc-h"><button type="button" class="acc-head" data-acctoggle aria-expanded="${moreOpen}"><span class="ttl">More questions</span><span class="cnt"></span>${svg('chev','chev')}</button></h2><div class="acc-body">${more.map(f).join('')}</div></div>`:''}
    <button type="button" class="linkbtn" data-delitem>Delete ${u.toLowerCase()} ${n}</button>`,
   foot:`<button type="button" class="btn btn-ghost narrow" data-prev>Back</button><button type="button" class="btn btn-primary" data-next></button>`,
   after(){drawItemPhoto();drawItemLive();$('.nums [aria-current]').scrollIntoView({block:'nearest',inline:'center'});}};
 }
+const MAXPHOTOS=20;
 function drawItemPhoto(){
- const box=$('#itemPhoto'),r=curRow(),u=sysTable(route.id).unit.toLowerCase();if(!box)return;
- const inp=(l,cap)=>fileBtn(cap?'camera':'image',l,`data-photo="row"${cap?' capture="environment"':''}`,'image/*',r._photo?'phbtn':'btn-addphoto');
- box.innerHTML=r._photo?`<div class="ph"><button type="button" data-viewrow aria-label="Open photo of this ${u}"><img alt=""></button>${inp('Retake',1)}</div>`
-  :`<div class="ph none"><p>No photo of this ${u} yet</p><div class="plan-add">${inp('Take photo',1)}${inp('From library')}</div></div>`;
- if(r._photo)setImg($('img',box),r._photo);
+ const box=$('#itemPhoto'),ids=rowPhotos(curRow()),u=sysTable(route.id).unit.toLowerCase();if(!box)return;
+ const add=`<div class="plan-add">${fileBtn('camera',ids.length?'Add photo':'Take photo','data-photo="row" capture="environment"')}${fileBtn('image','From library','data-photo="row" multiple')}</div>`;
+ box.innerHTML=ids.length?`<div class="ph"><button type="button" data-viewrow="${esc(ids[0])}" aria-label="Open photo 1 of this ${u}"><img alt=""></button></div>
+  <div class="photostrip">${ids.slice(1).map((id,i)=>`<button type="button" class="thumb" data-viewrow="${esc(id)}" aria-label="Open photo ${i+2} of this ${u}"><img alt=""></button>`).join('')}</div>${add}`
+  :`<div class="ph none"><p>No photo of this ${u} yet</p>${add}</div>`;
+ $$('[data-viewrow]',box).forEach(b=>setImg($('img',b),b.dataset.viewrow));
 }
 /* Things on the camera or door screen that change while the rep types. */
 function drawItemLive(){
@@ -288,7 +291,7 @@ function saveDraft(){
 function loadDraft(){try{return JSON.parse(lsGet(DRAFTKEY)||'null');}catch(e){return null;}}
 function setWalk(w,sys,editId){
  walkState=cleanWalk(w);selectedSystems=Object.keys(SCHEMA).filter(k=>(sys||[]).includes(k));
- editingWalkId=editId||null;addOpen=moreOpen=false;pinFrom=1;pinType='';prefill();
+ editingWalkId=editId||null;addOpen=moreOpen=false;pinFrom={};pinType={};prefill();
 }
 function prefill(){
  if(editingWalkId)return;const F=walkState.fields;
@@ -462,13 +465,14 @@ function dictate(btn){
 
 /* =============== FLOOR PLANS =============== */
 const plansOf=sys=>walkState.plans[sys]=walkState.plans[sys]||[];
-const planUnit=sys=>{const t=sysTable(sys);return t?t.unit:'Device';};
+const planUnit=sys=>sysTable(sys).unit;
 const pinLabel=(sys,n)=>{const t=sysTable(sys),r=t&&(walkState.tables[t.key]||[])[n-1];return r&&itemName(r)||'';};
 /* After a pin with a typed number, count on from that number. */
-let pinFrom=1,pinType='';
-function nextPin(sys){const u=new Set(plansOf(sys).flatMap(p=>p.pins.map(q=>q.n)));for(let n=pinFrom;n<=MAXPIN;n++)if(!u.has(n))return n;let n=1;while(u.has(n))n++;return n;}
-const CAMTYPES=SCHEMA.cctv.sections.find(s=>s.table).table.cols.find(c=>c.k==='type').o;
-const typeOf=(sys,n)=>sys==='cctv'?(rowsOf('cctv_cameras')[n-1]||{}).type||'':'';
+let pinFrom={},pinType={};
+function nextPin(sys){const u=new Set(plansOf(sys).flatMap(p=>p.pins.map(q=>q.n)));for(let n=pinFrom[sys]||1;n<=MAXPIN;n++)if(!u.has(n))return n;let n=1;while(u.has(n))n++;return n;}
+/* The types a pin can have: cameras, and fire or intrusion devices. */
+const typesOf=sys=>{const c=sysTable(sys).cols.find(c=>c.k==='type');return c?c.o:null;};
+const typeOf=(sys,n)=>typesOf(sys)&&(rowsOf(sysTable(sys).key)[n-1]||{}).type||'';
 const pinText=(sys,n)=>`${planUnit(sys)} ${n}${pinLabel(sys,n)?': '+pinLabel(sys,n):''}`;
 const planSectionHTML=id=>`<div data-planlist="${id}"></div><div class="plan-add">${fileBtn('file','Add image or PDF',`data-planfile="${id}"`,'image/*,application/pdf')}${fileBtn('camera','Take photo',`data-planfile="${id}" capture="environment"`)}</div>
  <p class="hint">Tap the plan to drop a pin. Drag a pin to move it. Tap a pin to change it. Pin numbers match your ${planUnit(id).toLowerCase()} numbers.</p>`;
@@ -479,11 +483,11 @@ async function refreshPlans(sys){
  box.innerHTML=plans.map((p,i)=>{
   const pins=p.pins.slice().sort((a,b)=>a.n-b.n);
   return `<div class="plan-card" data-psys="${sys}" data-planid="${esc(p.id)}"><div class="plan-head"><input type="text" data-planname aria-label="Plan name" value="${esc(p.name)}" placeholder="Plan name, such as Floor 1"><button type="button" class="plan-x" data-plandel aria-label="Remove plan">${svg('trash')}</button></div>
-   <div class="plan-tools"><label class="pt-l">Next pin <input type="text" class="plan-next" data-plannext inputmode="numeric" autocomplete="off" value="${next}"></label>${sys==='cctv'?`<select class="plan-type" data-plantype aria-label="Camera type of the next pin">${options(CAMTYPES,'Camera type')}</select>`:`<span class="pt-lab" data-ptlab>${esc(pinText(sys,next))}</span>`}</div>
+   <div class="plan-tools"><label class="pt-l">Next pin <input type="text" class="plan-next" data-plannext inputmode="numeric" autocomplete="off" value="${next}"></label>${typesOf(sys)?`<select class="plan-type" data-plantype aria-label="${planUnit(sys)} type of the next pin">${options(typesOf(sys),planUnit(sys)+' type')}</select>`:`<span class="pt-lab" data-ptlab>${esc(pinText(sys,next))}</span>`}</div>
    ${urls[i]?`<div class="plan-scroll"><div class="plan-stage" style="width:${p.zoom*100}%"><img src="${esc(urls[i])}" alt="Floor plan ${esc(p.name)}" draggable="false">${pins.map(q=>`<div class="pin" data-pin="${q.n}" style="left:${q.x*100}%;top:${q.y*100}%">${q.n}${typeOf(sys,q.n)?`<i>${esc(typeOf(sys,q.n))}</i>`:''}</div>`).join('')}</div></div>`:'<div class="plan-scroll"><p class="note">This plan image is not on this phone.</p></div>'}
    <div class="plan-tools plan-zoom"><span>Zoom the plan</span><button type="button" data-planzoom="-1" aria-label="Zoom out">−</button><button type="button" data-planzoom="1" aria-label="Zoom in">+</button></div>
    <div class="plan-pins">${pins.map(q=>`<span class="pinchip"><button type="button" class="pc" data-pinopen="${q.n}"><b>${q.n}</b> ${esc(pinLabel(sys,q.n))}</button><button type="button" data-pindel="${q.n}" aria-label="Remove pin ${q.n}">×</button></span>`).join('')||'<span class="hint">No pins yet.</span>'}</div></div>`;}).join('');
- $$('[data-plantype]',box).forEach(s=>setVal(s,typeOf(sys,next)||pinType));
+ $$('[data-plantype]',box).forEach(s=>setVal(s,typeOf(sys,next)||pinType[sys]||''));
  $$('.plan-card',box).forEach(c=>{const k=keep[c.dataset.planid],s=$('.plan-scroll',c);if(k){s.scrollLeft=k[0];s.scrollTop=k[1];}});
 }
 async function pdfPage(file){
@@ -515,13 +519,13 @@ const pinPos=(e,img)=>{const r=img.getBoundingClientRect(),f=v=>+Math.min(1,Math
 function placePin(e,stage){
  const x=planOf(stage);if(!x)return;const [px,py]=pinPos(e,$('img',stage)),raw=parseInt($('[data-plannext]',x.c).value);
  const n=raw>=1&&raw<=MAXPIN?raw:nextPin(x.sys),sel=$('[data-plantype]',x.c);
- plansOf(x.sys).forEach(p=>{p.pins=p.pins.filter(q=>q.n!==n);});x.pl.pins.push({n,x:px,y:py});pinFrom=n;
- if(sel){pinType=sel.value;if(sel.value)rowAt(x.sys,n).type=sel.value;}
+ plansOf(x.sys).forEach(p=>{p.pins=p.pins.filter(q=>q.n!==n);});x.pl.pins.push({n,x:px,y:py});pinFrom[x.sys]=n;
+ if(sel){pinType[x.sys]=sel.value;if(sel.value)rowAt(x.sys,n).type=sel.value;}
  redrawPins(x.sys);
 }
 function rowAt(sys,n){const l=rowsOf(sysTable(sys).key);while(l.length<n)l.push({});return l[n-1];}
 function redrawPins(sys){refreshPlans(sys);drawItems();changed();}
-/* A camera that holds nothing but the type from its pin goes away with the pin. */
+/* A camera or device that holds nothing but the type from its pin goes away with the pin. */
 function removePin(x,n){
  x.pl.pins=x.pl.pins.filter(q=>q.n!==n);const r=sysTable(x.sys)&&rowsOf(sysTable(x.sys).key)[n-1];
  if(r&&Object.keys(r).every(k=>k==='type'||!r[k]))delete r.type;
@@ -530,7 +534,7 @@ function removePin(x,n){
 /* A tap on a pin: change its camera type, open the camera, or remove the pin. */
 function pinDialog(x,n){
  const u=planUnit(x.sys),t=sysTable(x.sys),now=typeOf(x.sys,n);
- openDialog(pinText(x.sys,n),x.sys==='cctv'?`<div class="field"><label for="pinType">Camera type</label><select id="pinType">${options(CAMTYPES,'Select')}</select></div>`:'',
+ openDialog(pinText(x.sys,n),typesOf(x.sys)?`<div class="field"><label for="pinType">${u} type</label><select id="pinType">${options(typesOf(x.sys),'Select')}</select></div>`:'',
   [...(t?[[`Open ${u.toLowerCase()} ${n}`,()=>go(`i/${x.sys}/${n}`)]]:[]),['Remove pin',()=>removePin(x,n),'btn-danger'],['Close',null,'btn-ghost']]);
  const s=$('#pinType');if(s){setVal(s,now);s.onchange=()=>{const r=rowAt(x.sys,n);if(s.value)r.type=s.value;else delete r.type;redrawPins(x.sys);};}
 }
@@ -553,7 +557,7 @@ async function deleteItem(){
  if((rowUsed(r)||pinned)&&!confirm(`Delete ${t.unit} ${n}${pinned?' and its pin':''}?`))return;
  rowsOf(t.key).splice(n-1,1);
  plans.forEach(p=>{p.pins=p.pins.filter(q=>q.n!==n).map(q=>q.n>n?{...q,n:q.n-1}:q);});
- changed();saveDraft();go('s/'+id);if(r._photo)await releasePhotos([r._photo],walkState);
+ changed();saveDraft();go('s/'+id);await releasePhotos(rowPhotos(r),walkState);
 }
 const CLICKS={
  '[data-goto]':b=>go(b.dataset.goto),
@@ -567,8 +571,8 @@ const CLICKS={
  '[data-delitem]':deleteItem,
  '[data-viewphoto]':b=>{const id=b.dataset.viewphoto,strip=b.closest('[data-photofield]'),k=strip.dataset.photofield;
   viewPhoto(id,async()=>{walkState.photos[k]=walkState.photos[k].filter(x=>x!==id);drawStrip(strip);changed();saveDraft();await releasePhotos([id],walkState);});},
- '[data-viewrow]':()=>{const r=curRow(),id=r._photo;
-  viewPhoto(id,async()=>{delete r._photo;drawItemPhoto();drawItemLive();changed();saveDraft();await releasePhotos([id],walkState);});},
+ '[data-viewrow]':b=>{const r=curRow(),id=b.dataset.viewrow;
+  viewPhoto(id,async()=>{setRowPhotos(r,rowPhotos(r).filter(x=>x!==id));drawItemPhoto();drawItemLive();changed();saveDraft();await releasePhotos([id],walkState);});},
  '[data-plandel]':async b=>{const x=planOf(b);if(!x||!confirm('Remove this floor plan and its pins?'))return;walkState.plans[x.sys]=plansOf(x.sys).filter(p=>p!==x.pl);refreshPlans(x.sys);drawItems();changed();saveDraft();await releasePhotos([x.pl.photo],walkState);},
  '[data-pindel]':b=>{const x=planOf(b);if(x)removePin(x,+b.dataset.pindel);},
  '[data-planzoom]':b=>{const x=planOf(b);if(!x)return;x.pl.zoom=Math.min(4,Math.max(1,x.pl.zoom+b.dataset.planzoom*0.5));refreshPlans(x.sys);changed();},
@@ -605,9 +609,9 @@ function onEdit(e){
  if(ds.planname!=null){const x=planOf(t);if(x){x.pl.name=t.value;changed();}return;}
  if(ds.plannext!=null){
   const x=planOf(t),n=Math.max(1,parseInt(t.value)||1);if(!x)return;
-  const lab=$('[data-ptlab]',x.c),sel=$('[data-plantype]',x.c);if(lab)lab.textContent=pinText(x.sys,n);if(sel)setVal(sel,typeOf(x.sys,n)||pinType);return;
+  const lab=$('[data-ptlab]',x.c),sel=$('[data-plantype]',x.c);if(lab)lab.textContent=pinText(x.sys,n);if(sel)setVal(sel,typeOf(x.sys,n)||pinType[x.sys]||'');return;
  }
- if(ds.plantype!=null){pinType=t.value;return;}
+ if(ds.plantype!=null){const x=planOf(t);if(x)pinType[x.sys]=t.value;return;}
  if(t.id==='walkSearch'){walkQ=t.value;renderWalkList();return;}
  if(!(ds.fk||ds.pd||ds.col)||!t.closest('#screen'))return;
  readInput(t);if(ds.num!=null&&e.type==='change')t.value=num(t.value);changed();
@@ -631,15 +635,14 @@ document.addEventListener('change',async e=>{
  const st=walkState,k=t.dataset.photo,row=k==='row'?curRow():null;
  try{
   for(const f of files){
+   if(row&&rowPhotos(row).length>=MAXPHOTOS){toast(`${MAXPHOTOS} photos is the most for one item`);return;}
    const id='ph_'+uid();await PhotoStore.save(id,await downscale(f));
    /* The rep may have started another walk while the photo was processed. */
    if(st!==walkState){PhotoStore.remove(id);return;}
-   const old=row&&row._photo;
-   if(row)row._photo=id;else (walkState.photos[k]=walkState.photos[k]||[]).push(id);
+   if(row)setRowPhotos(row,[...rowPhotos(row),id]);else (walkState.photos[k]=walkState.photos[k]||[]).push(id);
    changed();saveDraft();
    if(row&&route.page==='item'&&curRow()===row){drawItemPhoto();drawItemLive();}
    const s=!row&&$(`[data-photofield="${k}"]`);if(s)drawStrip(s);
-   if(old)await releasePhotos([old],walkState);
   }
  }catch(err){toast('PHOTO NOT SAVED: '+(err.name==='QuotaExceededError'?'phone storage is full':err.message),6000);}
 });

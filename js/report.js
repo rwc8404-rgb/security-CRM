@@ -20,7 +20,7 @@ function scoped(d,sys){
 /* Cameras or doors: a row with answers, or a pin on a plan, each counts once. */
 function sysCount(d,id){
  const c=SCHEMA[id].count;
- if(c.type!=='table')return c.keys.reduce((a,k)=>a+(parseInt(d.fields[k])||0),0);
+ if(c.type!=='table')return c.keys.reduce((a,k)=>a+(parseInt(d.fields[k])||0),0)||itemList(d,id).length;
  const n=new Set();(d.tables[c.key]||[]).forEach((r,i)=>{if(rowUsed(r))n.add(i+1);});
  ((d.plans||{})[id]||[]).forEach(p=>(p.pins||[]).forEach(q=>n.add(q.n)));
  return n.size;
@@ -99,18 +99,20 @@ const QUOTE_MIN=4;
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 /* Cameras or doors that have an answer, a photo or a pin. */
 function itemList(d,id){
- const rows=d.tables[sysTable(id).key]||[],pinned=new Set((d.plans[id]||[]).flatMap(p=>p.pins.map(q=>q.n))),out=[];
+ const rows=d.tables[sysTable(id).key]||[],pinned=new Set(((d.plans||{})[id]||[]).flatMap(p=>(p.pins||[]).map(q=>q.n))),out=[];
  for(let i=0;i<Math.max(rows.length,...pinned);i++)if(rowUsed(rows[i])||pinned.has(i+1))out.push({n:i+1,r:rows[i]||{}});
  return out;
 }
-const itemMissing=(r,id)=>[!r.loc&&'no location',id==='cctv'&&!r.type&&'no camera type',!r._photo&&'no photo'].filter(Boolean);
+/* Fire and intrusion devices are optional, and need only a location. */
+const itemMissing=(r,id)=>sysTable(id).opt?(rowUsed(r)&&!r.loc?['no location']:[]):[!r.loc&&'no location',id==='cctv'&&!r.type&&'no camera type',!r._photo&&'no photo'].filter(Boolean);
 const itemName=r=>[r.loc,r.type].filter(Boolean).join(', ');
 function sysGaps(d,id){
  const t=sysTable(id),name=SCHEMA[id].name,out=[];
  if(t){
-  const list=itemList(d,id),u=t.unit;if(!list.length)out.push({t:`${name}: no ${u.toLowerCase()}s added`,to:'s/'+id});
-  list.forEach(x=>{const m=itemMissing(x.r,id);if(m.length)out.push({t:`${u} ${x.n}: ${m.join(', ')}`,to:`i/${id}/${x.n}`});});
- }else if(!sysCount(d,id))out.push({t:`${name}: no ${SCHEMA[id].count.unit} counted`,to:'s/'+id});
+  const list=itemList(d,id),u=t.unit;if(!list.length&&!t.opt)out.push({t:`${name}: no ${u.toLowerCase()}s added`,to:'s/'+id});
+  list.forEach(x=>{const m=itemMissing(x.r,id);if(m.length)out.push({t:`${t.opt?name+' '+u.toLowerCase():u} ${x.n}: ${m.join(', ')}`,to:`i/${id}/${x.n}`});});
+ }
+ if((!t||t.opt)&&!sysCount(d,id))out.push({t:`${name}: no ${SCHEMA[id].count.unit} counted`,to:'s/'+id});
  if(!G(d,id+'_platform'))out.push({t:`${name}: no platform picked`,to:'s/'+id});
  return out;
 }
@@ -125,7 +127,7 @@ function walkGaps(d,sys){
 const countText=(d,id)=>{const n=sysCount(d,id),u=SCHEMA[id].count.unit;return n+' '+(n===1?u.replace(/s\b/g,''):u);};
 function sysStatus(d,id){
  const g=sysGaps(d,id),t=sysTable(id),n=sysCount(d,id),u=countText(d,id);
- if(!g.length)return {ok:1,t:`${u}${t?', all with photos':''}`};
+ if(!g.length)return {ok:1,t:`${u}${t&&!t.opt?', all with photos':''}`};
  return {bad:1,t:(n?`${u}. `:'')+cap(g[0].t.replace(SCHEMA[id].name+': ',''))+(g.length>1?`, and ${g.length-1} more missing`:'')};
 }
 
@@ -151,7 +153,7 @@ function reportModel(d0,sys,full){
    const all=d.tables[tbl.key]||[],pinned=new Set(((d.plans||{})[id]||[]).flatMap(p=>(p.pins||[]).map(q=>q.n)));
    for(let i=0;i<Math.max(all.length,...pinned,0);i++){
     const r=all[i]||{};if(!rowUsed(r)&&!pinned.has(i+1))continue;
-    rows.push({n:i+1,loc:r.loc||'(no location)',spec:tbl.cols.filter(c=>c.k!=='loc'&&r[c.k]&&(full||id!=='cctv'||c.k==='type')).map(c=>c.l.replace(/\?$/,'')+': '+r[c.k]),notes:full?rowNotes(tbl.key,r).map(x=>x.t):[],photo:r._photo});
+    rows.push({n:i+1,loc:r.loc||'(no location)',spec:tbl.cols.filter(c=>c.k!=='loc'&&r[c.k]&&(full||id==='access'||c.k==='type')).map(c=>c.l.replace(/\?$/,'')+': '+r[c.k]),notes:full?rowNotes(tbl.key,r).map(x=>x.t):[],photos:rowPhotos(r)});
    }
   }
   const top=['_platform','_projtype'].map(x=>id+x);
@@ -160,7 +162,7 @@ function reportModel(d0,sys,full){
   const st=full&&id==='cctv'?storageEstimate(d):'';if(st)details.push({t:'Storage',rows:[['Estimate',st]]});
   return {id,name:sy.name,unit:tbl&&tbl.unit,plat:G(d,id+'_platform')||(full?'Not picked yet':''),reason:platReason(d,id).join('; '),
    kv:[['Count',countText(d,id)],['Project type',G(d,id+'_projtype')||'—']],
-   details,rows,plans:((d.plans||{})[id]||[]).map(p=>({...p,legend:(p.pins||[]).slice().sort((a,b)=>a.n-b.n).map(q=>{const r=tbl&&(d.tables[tbl.key]||[])[q.n-1];return {n:q.n,t:r&&itemName(r)};}).map(x=>x.n+(x.t?' '+x.t:'')).join('  ·  '),pins:(p.pins||[]).map(q=>({...q,type:id==='cctv'&&((d.tables[tbl.key]||[])[q.n-1]||{}).type||''}))}))};
+   details,rows,plans:((d.plans||{})[id]||[]).map(p=>({...p,legend:(p.pins||[]).slice().sort((a,b)=>a.n-b.n).map(q=>{const r=tbl&&(d.tables[tbl.key]||[])[q.n-1];return {n:q.n,t:r&&itemName(r)};}).map(x=>x.n+(x.t?' '+x.t:'')).join('  ·  '),pins:(p.pins||[]).map(q=>({...q,type:tbl&&((d.tables[tbl.key]||[])[q.n-1]||{}).type||''}))}))};
  });
  if(full){const old=Object.entries(RETIRED).filter(([k])=>has(d,k)).map(([k,m])=>[m.l||k,showVal({},d.fields[k])]);if(old.length)intel.push({t:'Answers to questions that were removed',rows:old});}
  const known=l=>l.filter(r=>r[1]!=='—');
@@ -178,7 +180,7 @@ async function reportHTML(d,sys,full){
  const img=async id=>{const u=await PhotoStore.getURL(id);return u?`<img src="${esc(u)}" alt="">`:'';};
  let body='';
  for(const s of m.systems){
-  let rows='';for(const r of s.rows)rows+=`<tr><td>${r.n}</td><td><b>${esc(r.loc)}</b><br>${esc(r.spec.join(' · '))}${r.notes.map(n=>`<br><i>${esc(n)}</i>`).join('')}</td><td>${r.photo?await img(r.photo):''}</td></tr>`;
+  let rows='';for(const r of s.rows){const im=(await Promise.all(r.photos.map(img))).filter(Boolean);rows+=`<tr><td>${r.n}</td><td><b>${esc(r.loc)}</b><br>${esc(r.spec.join(' · '))}${r.notes.map(n=>`<br><i>${esc(n)}</i>`).join('')}</td><td>${im.length?`<div class="ps-pics n${Math.min(3,im.length)}">${im.join('')}</div>`:''}</td></tr>`;}
   let plans='';for(const p of s.plans){const u=await planComposite(p);if(u)plans+=`<div class="ps-planwrap"><div class="ps-sub">${esc(p.name||'Floor plan')}</div><img class="ps-plan" src="${u}" alt=""><div class="ps-note">${esc(p.legend)}</div></div>`;}
   body+=`<section class="ps-sec"><div class="ps-sec-h">${esc(s.name)}</div>${s.plat?`<div class="ps-plat"><b>Recommended platform: ${esc(s.plat)}</b>${s.reason?'<br>Why: '+esc(s.reason):''}</div>`:''}${kv(s.kv)}${det(s.details)}
    ${rows?`<table class="ps-tbl"><thead><tr><th>#</th><th>${esc(s.unit)}</th><th>Photo</th></tr></thead><tbody>${rows}</tbody></table>`:''}${plans}</section>`;
@@ -260,13 +262,16 @@ async function buildPdf(d,sys,full){
   kv(s.kv,true);
   for(const x of s.details){sub(x.t);kv(x.rows);}
   if(s.rows.length){
-   const pics=[];for(const r of s.rows)pics.push(r.photo?await pic(r.photo,700):null);
-   const any=pics.some(Boolean);need(any?58:30);sub(s.unit+' schedule');
+   const pics=[];for(const r of s.rows){const l=[];for(const id of r.photos){const p=await pic(id,700);if(p)l.push(p);}pics.push(l);}
+   /* One photo is large. Up to 4 go two in a row, and more go three in a row. */
+   const most=Math.max(0,...pics.map(l=>l.length)),any=most>0,pw=most>1?84:42;
+   const grid=l=>{const c=l.length>4?3:l.length>1?2:1,w=l.length>4?25:38,h=l.length>4?19:28;return {c,w,h,tall:Math.ceil(l.length/c)*(h+2)+1};};
+   need(any?27+(pics[0].length?grid(pics[0]).tall:12):30);sub(s.unit+' schedule');
    table({head:[['#','Location and details',...(any?['Photo']:[])]],
-    body:s.rows.map((r,i)=>[String(r.n),pdfText(r.loc)+'\n'+pdfText(r.spec.join('  ·  '))+(r.notes.length?'\n'+pdfText(r.notes.join('\n')):''),...(any?['']:[])].map((c,j)=>j===2&&pics[i]?{content:'',styles:{minCellHeight:31}}:c)),
-    rowPageBreak:'avoid',columnStyles:{0:{cellWidth:10,fontStyle:'bold'},...(any?{2:{cellWidth:42}}:{})},
+    body:s.rows.map((r,i)=>[String(r.n),pdfText(r.loc)+'\n'+pdfText(r.spec.join('  ·  '))+(r.notes.length?'\n'+pdfText(r.notes.join('\n')):''),...(any?['']:[])].map((c,j)=>j===2&&pics[i].length?{content:'',styles:{minCellHeight:grid(pics[i]).tall}}:c)),
+    rowPageBreak:'avoid',columnStyles:{0:{cellWidth:10,fontStyle:'bold'},...(any?{2:{cellWidth:pw}}:{})},
     headStyles:{fillColor:[238,242,244],fontStyle:'bold'},styles:{lineColor:LINE,lineWidth:0.15,cellPadding:1.8},
-    didDrawCell:c=>{if(any&&c.section==='body'&&c.column.index===2&&pics[c.row.index]){const p=pics[c.row.index],[w,h]=fit(p,38,28);doc.addImage(p.u,'JPEG',c.cell.x+2,c.cell.y+1.5,w,h);}}});
+    didDrawCell:c=>{if(any&&c.section==='body'&&c.column.index===2){const l=pics[c.row.index],g=grid(l);l.forEach((p,i)=>{const [w,h]=fit(p,g.w,g.h);doc.addImage(p.u,'JPEG',c.cell.x+2+(i%g.c)*(g.w+2),c.cell.y+1.5+Math.floor(i/g.c)*(g.h+2),w,h);});}}});
   }
   for(const p of s.plans){
    const u=await planComposite(p);if(!u)continue;
