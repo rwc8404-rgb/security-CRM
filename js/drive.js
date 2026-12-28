@@ -1,12 +1,13 @@
 'use strict';
 /* =============== GOOGLE SIGN-IN + DRIVE ===============
-   Optional: paste a Google OAuth Client ID here so reps never have to type it. It is not a secret. */
+   Every rep signs in with Google, and walks go to that rep's own Drive. Put the Google OAuth Client ID
+   here so reps never have to type it. It is not a secret. While there is no ID, the app cannot ask for sign-in. */
 const DEFAULT_CLIENT_ID='';
 const GSCOPE='openid email profile https://www.googleapis.com/auth/drive.file';
 const GAPI='https://www.googleapis.com/',FOLDERMIME='application/vnd.google-apps.folder';
 let gdToken=null,gdExp=0,syncBusy=false,syncAgain=false;
 const tokenOK=()=>!!gdToken&&Date.now()<gdExp;
-const getClientId=()=>(lsGet('encs_gclient')||DEFAULT_CLIENT_ID).trim();
+const getClientId=()=>(DEFAULT_CLIENT_ID||lsGet('encs_gclient')||'').trim();
 function setClientId(v){lsSet('encs_gclient',(v||'').trim());gdToken=null;}
 function gdLoadLib(){
  if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();
@@ -30,10 +31,20 @@ async function gdAuth({force=false,anyone=false}={}){
  if(REP&&!anyone){const u=await gdUser(t.access_token);if((u.email||'').toLowerCase()!==REP.email)throw new Error('Wrong Google account. Sign in as '+REP.email);}
  gdToken=t.access_token;gdExp=Date.now()+((+t.expires_in||3600)-60)*1000;return gdToken;
 }
-/* The first sign-in moves walks made before it into the rep's own list. */
+/* Sign-in moves walks made without it into the rep's own list. Older CRM records in the same place are kept. */
 function adoptLocal(email){
  [['encs_field_console_v1','encs_fc_v2_'+email],['encs_walk_draft_v1','encs_walk_draft_v2_'+email]].forEach(([from,to])=>{
   const v=lsGet(from);if(v&&!lsGet(to)&&lsSet(to,v))lsDel(from);});
+ /* The rep already has a list on this phone: add the walks, and an open walk, to it. */
+ const read=k=>{try{const o=JSON.parse(lsGet(k)||'null');return isObj(o)?o:null;}catch(e){return null;}};
+ const FROM='encs_field_console_v1',TO='encs_fc_v2_'+email,DR='encs_walk_draft_v1',a=read(FROM),b=read(TO),d=read(DR);if(!b)return;
+ const mine=Array.isArray(b.walks)?b.walks:[],have=new Set(mine.map(w=>w&&w.id));
+ const add=(a&&Array.isArray(a.walks)?a.walks:[]).filter(w=>w&&!have.has(w.id)).map(w=>({...w,dirty:true}));
+ const open=d&&isObj(d.walk)&&!isEmptyWalk(cleanWalk(d.walk),d.sys);
+ if(open)add.push({id:uid(),created:+d.ts||Date.now(),updated:+d.ts||Date.now(),company:G(cleanWalk(d.walk),'pv_company')||'Open walk',sys:d.sys,walk:d.walk,dirty:true});
+ if(!add.length||!lsSet(TO,JSON.stringify({...b,walks:[...add,...mine]})))return;
+ if(a)lsSet(FROM,JSON.stringify({...a,walks:[]}));
+ if(open)lsDel(DR);
 }
 async function repSignIn(clientId){
  try{

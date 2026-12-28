@@ -223,6 +223,24 @@ test('sign-in keeps earlier walks, and each walk gets its own Drive folder',asyn
  expect(g.log.filter(x=>x==='Camera 1.jpg')).toHaveLength(2);expect(g.log.filter(x=>x==='Proposal.pdf')).toHaveLength(3);await expect(page.locator('.callout')).toContainText('All walks are on Google Drive');
 });
 
+test('with a Google ID, a rep must sign in, and earlier walks on the phone are kept',async({page})=>{
+ const old=(id,c)=>({id,created:1.79e12,updated:1.79e12,company:c,sys:['fire'],walk:{fields:{pv_company:c}}});
+ const g=await fakeGoogle(page);await seed(page,{encs_skip:'1',encs_gclient:REP.encs_gclient,[KEY]:{walks:[old('w1','On phone')],prospects:[{id:'p1',company:'Kept'}]},[RKEY]:{walks:[old('w2','Already mine')]},[DRAFT]:{ts:1.79e12,sys:['cctv'],walk:{fields:{pv_company:'Still open'}},touched:true},encs_walk_draft_v2_x:'0'});
+ await page.goto(APP);const gate=page.locator('#gate');await expect(gate).toBeVisible();await expect(page.locator('#gateSkip')).toBeHidden();await expect(page.locator('#gateClientBox')).toBeHidden();
+ await page.keyboard.press('Escape');await page.keyboard.press('Escape');await expect(gate).toBeVisible();
+ await page.evaluate(k=>localStorage.setItem(k,JSON.stringify({ts:1,sys:['fire'],walk:{fields:{pv_company:'My draft'}}})),'encs_walk_draft_v2_rep@example.com');
+ await page.click('#gateSignin');await expect(gate).toBeHidden();await expect.poll(async()=>(await ls(page,RKEY)).walks.map(w=>w.company).sort()).toEqual(['Already mine','On phone','Still open']);
+ expect(await ls(page,KEY)).toEqual({walks:[],prospects:[{id:'p1',company:'Kept'}]});await expect(title(page)).toContainText('My draft');
+ await to(page,'walks');await page.click('[data-sync]');await expect.poll(async()=>(await ls(page,RKEY)).walks.every(w=>w.drive?.syncedAt)).toBe(true);expect(g.log.filter(x=>x==='walk.json')).toHaveLength(3);
+});
+
+test('a signed-in rep can open the app with no signal, and the walk goes to Drive later',async({browser},info)=>{
+ const ctx=await browser.newContext({...info.project.use,serviceWorkers:'allow'}),page=await ctx.newPage();await seed(page,REP);await page.goto(APP);
+ await page.evaluate(()=>navigator.serviceWorker.ready);await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+ await ctx.setOffline(true);await page.goto(APP);await expect(page.locator('#gate')).toBeHidden();await walk(page,'No signal','fire');await save(page);
+ await expect(page.locator('.callout')).toContainText('1 walk not on Google Drive');await expect(page.locator('.rec')).toContainText('No signal');await ctx.close();
+});
+
 test('each rep sees only their own walks',async({page})=>{
  await seed(page,REP);const g=await fakeGoogle(page);await page.goto(APP);await walk(page,'Rep one walk','fire');await save(page);await expect(toast(page)).toContainText('saved to Google Drive');
  await to(page,'settings');await page.click('[data-signout]');await expect(page.locator('#gate')).toBeVisible();g.email='two@example.com';await page.click('#gateSignin');await expect(page.locator('#gate')).toBeHidden();

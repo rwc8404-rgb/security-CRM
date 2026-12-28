@@ -434,7 +434,7 @@ function settingsPage(){
    <button type="button" class="btn btn-steel btn-block gap" data-sync>Sync walks${n?` (${n} waiting)`:''}</button><button type="button" class="btn btn-ghost btn-block gap" id="gdBackup">Save backup to Drive</button><button type="button" class="btn btn-ghost btn-block gap" data-signout>Sign out or switch rep</button>`
    :`<p class="note">Not signed in. Walks stay on this phone only.</p><button type="button" class="btn btn-steel btn-block gap" data-signin>Sign in with Google</button>`}
   <div class="field"><label for="gdFolder">Drive folder name</label><input type="text" id="gdFolder" value="${esc(DB.settings.gdrive.folder)}"></div>
-  <div class="field"><label for="gdClient">Google OAuth Client ID <span class="hint">(set once per phone)</span></label><input type="text" id="gdClient" value="${esc(getClientId())}" placeholder="xxxx.apps.googleusercontent.com" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+  ${DEFAULT_CLIENT_ID?'':`<div class="field"><label for="gdClient">Google OAuth Client ID <span class="hint">(set once per phone)</span></label><input type="text" id="gdClient" value="${esc(getClientId())}" placeholder="xxxx.apps.googleusercontent.com" autocapitalize="off" autocorrect="off" spellcheck="false"></div>`}
   <h2 class="sub-h">ICP categories</h2><p class="note">Renaming a category also updates saved walks.</p>
   ${LISTS.icpCat.map((c,i)=>`<div class="icprow"><input type="text" data-icp="${i}" aria-label="Category ${i+1}" value="${esc(c)}"><button type="button" class="del-row" data-icpdel="${i}" aria-label="Delete ${esc(c)}">${svg('trash')}</button></div>`).join('')}
   <div class="icprow"><input type="text" id="icpNew" aria-label="New category" placeholder="New category"><button type="button" class="btn btn-ghost btn-sm" data-icpadd>Add</button></div>
@@ -657,6 +657,18 @@ window.addEventListener('pagehide',saveDraft);
 /* Another tab saved a walk: load it, so this tab does not overwrite it. */
 window.addEventListener('storage',e=>{if(e.key===DBKEY&&!syncBusy){loadDB();refreshLists();}});
 
+/* =============== SIGN-IN SCREEN ===============
+   A rep must sign in with Google one time on each phone. After that the app also opens with no signal.
+   Until the Google Client ID is set, sign-in cannot work, so the rep can go on without it. */
+const mustSignIn=()=>!REP&&!!getClientId();
+function showGate(){
+ const g=$('#gate');if(g.open||REP||(!getClientId()&&lsGet('encs_skip')))return;
+ $('#gateClientBox').hidden=$('#gateSkip').hidden=!!getClientId();g.showModal();
+}
+/* The Escape key and the phone's back button must not close the sign-in screen. */
+$('#gate').addEventListener('cancel',e=>{if(mustSignIn())e.preventDefault();});
+$('#gate').addEventListener('close',()=>{if(mustSignIn()&&!leaving)showGate();});
+
 /* =============== START =============== */
 loadDB();
 if(!SR)document.body.classList.add('no-voice');
@@ -668,7 +680,7 @@ if(!SR)document.body.classList.add('no-voice');
   touched=d.touched!==false;restoredAt=+d.ts||1;setWalk(d.walk,d.sys,edit);
  }else setWalk(freshWalk(),[],null);
  history.replaceState(null,'','#home');render();
- if(!REP&&!lsGet('encs_skip')){$('#gateClientBox').hidden=!!getClientId();$('#gate').showModal();}
+ showGate();
  if(REP&&getClientId()&&navigator.onLine)gdLoadLib().catch(()=>{});
  if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

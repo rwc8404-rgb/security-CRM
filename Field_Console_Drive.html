@@ -56,10 +56,10 @@
 <dialog id="gate" aria-labelledby="gateTitle">
   <div class="brandmark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.5 8.5-8 11-4.5-2.5-8-6-8-11V5l8-3z"/><path d="M9 12l2 2 4-4"/></svg></div>
   <h2 class="page-h" id="gateTitle">Security Site Walk</h2>
-  <p class="page-sub">Sign in with your Google account. Your name goes on your walks, and each walk is saved to your own Google Drive.</p>
+  <p class="page-sub">Sign in with your Google account. Each walk is saved to your own Google Drive. The first sign-in needs a signal. After that, the app also works without one.</p>
   <div id="gateClientBox" class="field"><label for="gateClientId">Google OAuth Client ID</label><input type="text" id="gateClientId" placeholder="xxxx.apps.googleusercontent.com" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
   <button type="button" class="btn btn-primary btn-block" id="gateSignin">Sign in with Google</button>
-  <button type="button" class="btn btn-ghost btn-block gap" id="gateSkip">Skip for now (this phone only)</button>
+  <button type="button" class="btn btn-ghost btn-block gap" id="gateSkip">Go on without sign-in (this phone only)</button>
 </dialog>
 <div class="toast" id="toast" role="status" popover="manual"><svg aria-hidden="true"><use href="#ic-check"/></svg><span id="toastMsg"></span></div>
 <div id="printRoot"></div>
