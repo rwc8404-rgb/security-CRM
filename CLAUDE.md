@@ -36,7 +36,7 @@ Do not change these without asking the owner.
 - `RETIRED` in `js/schema.js` lists the removed questions. Their old answers move to the question that replaced them, or show in the internal copy.
 - Fire and intrusion devices are optional for "Ready to quote". A device that the rep adds needs a location, not a photo. The limit is 20 photos for each item.
 - The current system checkboxes and "Systems they have now" in Customer are one answer. If a rep clears the checkbox, the answers stay in the walk but not in the PDF.
-- Sign-in is needed one time on each phone, then the app also works with no signal. There is no skip button once `DEFAULT_CLIENT_ID` in `js/drive.js` is set. While it is empty, sign-in cannot work, so the rep can go on without it.
+- Sign-in is needed one time on each phone, then the app also works with no signal. There is no skip button, because `DEFAULT_CLIENT_ID` in `js/drive.js` is set. If it were empty, sign-in could not work, so the rep could go on without it.
 - Walks made without sign-in move to the first rep who signs in on that phone.
 
 ## Code

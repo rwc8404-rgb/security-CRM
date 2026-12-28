@@ -2,7 +2,7 @@
 /* =============== GOOGLE SIGN-IN + DRIVE ===============
    Every rep signs in with Google, and walks go to that rep's own Drive. Put the Google OAuth Client ID
    here so reps never have to type it. It is not a secret. While there is no ID, the app cannot ask for sign-in. */
-const DEFAULT_CLIENT_ID='';
+const DEFAULT_CLIENT_ID='360107609427-ma4hc8pgorvs3k1d8h76ssdgktjc35sq.apps.googleusercontent.com';
 const GSCOPE='openid email profile https://www.googleapis.com/auth/drive.file';
 const GAPI='https://www.googleapis.com/',FOLDERMIME='application/vnd.google-apps.folder';
 let gdToken=null,gdExp=0,syncBusy=false,syncAgain=false;

@@ -22,8 +22,9 @@ const acc=async(page,name)=>{const h=page.locator('.acc-head',{hasText:name}).fi
 const title=page=>page.locator('#hdTitle');
 const blobs=page=>page.evaluate(()=>new Promise(r=>{const q=indexedDB.open('encs_photos_v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('blobs');q.onsuccess=()=>{const g=q.result.transaction('blobs').objectStore('blobs').getAllKeys();g.onsuccess=()=>{q.result.close();r(g.result);};};}));
 const toast=page=>page.locator('#toast');
-/* The first screen asks for a sign-in. Most tests skip it. */
-async function start(page,o={}){await seed(page,{encs_skip:'1',...o});await page.goto(APP);}
+/* The app asks for a Google sign-in. Most tests run it without a Google ID, so they can go on without one. */
+const noId=page=>page.route('**/js/drive.js',async r=>{const a=await r.fetch();await r.fulfill({response:a,body:(await a.text()).replace(/DEFAULT_CLIENT_ID='[^']*'/,"DEFAULT_CLIENT_ID=''")});});
+async function start(page,o={}){await noId(page);await seed(page,{encs_skip:'1',...o});await page.goto(APP);}
 async function walk(page,name='Test Co',...systems){await page.fill('#f_pv_company',name);for(const s of systems){if(await page.locator('[data-addopen]').count())await page.click('[data-addopen]');await page.click(`[data-addsys="${s}"]`);}}
 async function photo(page,color){await page.locator('[data-photo="row"]').first().setInputFiles(await jpg(page,color));await expect(page.locator('.ph img')).toHaveAttribute('src',/^blob:/);}
 async function plan(page){await acc(page,'Floor Plan');await page.locator('[data-planfile]').first().setInputFiles(await jpg(page,'#ddd',900,600));await expect(page.locator('.plan-stage').first()).toBeVisible();}
@@ -57,7 +58,7 @@ test('a full fake walk: fire, CCTV, access and intrusion, to ready to quote and 
 });
 
 test('the short address opens the app',async({page})=>{
- await seed(page,{encs_skip:'1'});await page.goto('/');await expect(page).toHaveURL(/\/Field_Console_Drive\.html/);await expect(page.locator('#f_pv_company')).toBeVisible();
+ await noId(page);await seed(page,{encs_skip:'1'});await page.goto('/');await expect(page).toHaveURL(/\/Field_Console_Drive\.html/);await expect(page.locator('#f_pv_company')).toBeVisible();
 });
 
 test('a walk needs a company and a system, and names are shown as text',async({page})=>{
@@ -181,7 +182,7 @@ test('renaming an ICP category updates saved walks',async({page})=>{
 });
 
 test('works with no signal after the first visit',async({browser},info)=>{
- const ctx=await browser.newContext({...info.project.use,serviceWorkers:'allow'}),page=await ctx.newPage();await start(page);
+ const ctx=await browser.newContext({...info.project.use,serviceWorkers:'allow'}),page=await ctx.newPage();await seed(page,REP);await page.goto(APP);
  await page.evaluate(()=>navigator.serviceWorker.ready);await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
  await ctx.setOffline(true);await page.goto(APP);await walk(page,'Offline Co','cctv');await to(page,'preview');const [d]=await Promise.all([page.waitForEvent('download'),page.click('[data-pdf="save"]')]);const f=info.outputPath('o.pdf');await d.saveAs(f);
  await back(page);await to(page,'s/cctv');await acc(page,'Floor Plan');await page.locator('[data-planfile="cctv"]').first().setInputFiles(f);await expect(page.locator('.plan-stage')).toBeVisible({timeout:15000});await ctx.close();
@@ -211,7 +212,7 @@ async function fakeGoogle(page,{email='rep@example.com'}={}){
  });
  return st;
 }
-const REP={encs_rep:{email:'rep@example.com',name:'Rep One'},encs_gclient:'abc.apps.googleusercontent.com'},RKEY='encs_fc_v2_rep@example.com';
+const REP={encs_rep:{email:'rep@example.com',name:'Rep One'}},RKEY='encs_fc_v2_rep@example.com';
 
 test('sign-in keeps earlier walks, and each walk gets its own Drive folder',async({page})=>{
  const g=await fakeGoogle(page);await start(page);await walk(page,'Before','fire');await save(page);await to(page,'settings');
@@ -225,7 +226,7 @@ test('sign-in keeps earlier walks, and each walk gets its own Drive folder',asyn
 
 test('with a Google ID, a rep must sign in, and earlier walks on the phone are kept',async({page})=>{
  const old=(id,c)=>({id,created:1.79e12,updated:1.79e12,company:c,sys:['fire'],walk:{fields:{pv_company:c}}});
- const g=await fakeGoogle(page);await seed(page,{encs_skip:'1',encs_gclient:REP.encs_gclient,[KEY]:{walks:[old('w1','On phone')],prospects:[{id:'p1',company:'Kept'}]},[RKEY]:{walks:[old('w2','Already mine')]},[DRAFT]:{ts:1.79e12,sys:['cctv'],walk:{fields:{pv_company:'Still open'}},touched:true},encs_walk_draft_v2_x:'0'});
+ const g=await fakeGoogle(page);await seed(page,{encs_skip:'1',[KEY]:{walks:[old('w1','On phone')],prospects:[{id:'p1',company:'Kept'}]},[RKEY]:{walks:[old('w2','Already mine')]},[DRAFT]:{ts:1.79e12,sys:['cctv'],walk:{fields:{pv_company:'Still open'}},touched:true},encs_walk_draft_v2_x:'0'});
  await page.goto(APP);const gate=page.locator('#gate');await expect(gate).toBeVisible();await expect(page.locator('#gateSkip')).toBeHidden();await expect(page.locator('#gateClientBox')).toBeHidden();
  await page.keyboard.press('Escape');await page.keyboard.press('Escape');await expect(gate).toBeVisible();
  await page.evaluate(k=>localStorage.setItem(k,JSON.stringify({ts:1,sys:['fire'],walk:{fields:{pv_company:'My draft'}}})),'encs_walk_draft_v2_rep@example.com');
@@ -268,7 +269,7 @@ test('no accessibility errors, and nothing is wider than the screen',async({page
   await page.screenshot({path:info.outputPath(n+'.png')});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),n).toBeLessThanOrEqual(0);
   const r=await new AxeBuilder({page}).analyze();expect(r.violations.map(v=>`${n}: ${v.id} ${v.nodes.slice(0,3).map(x=>x.html.slice(0,120)+' '+(x.any[0]?.message||'')).join(' | ')}`)).toEqual([]);};
- await page.goto(APP);await check('01-sign-in');await page.click('#gateSkip');await check('02-new');await walk(page,'Sample Mechanical, Inc.','cctv','access');
+ await page.goto(APP);await expect(page.locator('#gateSkip')).toBeHidden();await check('01-sign-in');await noId(page);await page.reload();await page.click('#gateSkip');await check('02-new');await walk(page,'Sample Mechanical, Inc.','cctv','access');
  await to(page,'s/previsit');await check('03-customer');await page.fill('#f_pv_address','100 Test Road');await to(page,'home');await to(page,'s/site');await page.locator('[data-photo]').last().setInputFiles(await jpg(page,'#5a8'));await expect(page.locator('.thumb')).toHaveCount(1);await to(page,'home');
  await to(page,'s/cctv');await page.locator('#itemList .btn').click();await check('04-camera-blank');await loc(page).fill('Loading dock');await photo(page,'#789');await page.click('[data-next]');await loc(page).fill('Front entrance');await photo(page,'#a86');await page.click('[data-next]');await loc(page).fill('Office');await page.click('.nums [data-goitem="2"]');await check('05-camera');
  await acc(page,'More questions');await check('06-camera-more');await back(page);await plan(page);await page.locator('.plan-stage').click({position:{x:100,y:80}});await expect(page.locator('.pin')).toBeVisible();await check('07-cctv');
